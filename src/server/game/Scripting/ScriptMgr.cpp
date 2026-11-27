@@ -2240,6 +2240,16 @@ void ScriptMgr::OnPlayerLootItem(Player* player, Item* item)
     FOREACH_SCRIPT(PlayerScript)->OnLootItem(player, item);
 }
 
+void ScriptMgr::OnPlayerCreateItem(Player* player, Item* item, uint32 count)
+{
+    FOREACH_SCRIPT(PlayerScript)->OnCreateItem(player, item, count);
+}
+
+void ScriptMgr::OnPlayerQuestRewardItem(Player* player, Item* item, uint32 count)
+{
+    FOREACH_SCRIPT(PlayerScript)->OnQuestRewardItem(player, item, count);
+}
+
 void ScriptMgr::OnPlayerBattlegroundQueueJoin(Player* player, uint32 bgTypeId, uint8 bracketId)
 {
     FOREACH_SCRIPT(PlayerScript)->OnBattlegroundQueueJoin(player, bgTypeId, bracketId);
@@ -3269,6 +3279,14 @@ void PlayerScript::OnMovieComplete(Player* /*player*/, uint32 /*movieId*/)
 }
 
 void PlayerScript::OnLootItem(Player* /*player*/, Item* /*item*/)
+{
+}
+
+void PlayerScript::OnCreateItem(Player* /*player*/, Item* /*item*/, uint32 /*count*/)
+{
+}
+
+void PlayerScript::OnQuestRewardItem(Player* /*player*/, Item* /*item*/, uint32 /*count*/)
 {
 }
 

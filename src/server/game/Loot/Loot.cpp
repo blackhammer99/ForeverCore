@@ -33,6 +33,7 @@
 #include "ObjectMgr.h"
 #include "Player.h"
 #include "Random.h"
+#include "ScriptMgr.h"
 #include "StringFormat.h"
 #include "World.h"
 #include "WorldSession.h"
@@ -1104,6 +1105,7 @@ bool Loot::AutoStore(Player* player, uint8 bag, uint8 slot, bool broadcast, bool
                 {
                     player->SendNewItem(pItem, lootItem->count, pushed, createdByPlayer, broadcast, GetDungeonEncounterId());
                     player->ApplyItemLootedSpell(pItem, true);
+                    sScriptMgr->OnPlayerLootItem(player, pItem);
                 }
                 else
                     player->ApplyItemLootedSpell(sObjectMgr->GetItemTemplate(lootItem->itemid));

@@ -1484,6 +1484,8 @@ void Spell::DoCreateItem(uint32 itemId, ItemContext context /*= ItemContext::NON
             // send info to the client
             player->SendNewItem(pItem, num_to_add, true, true);
 
+            sScriptMgr->OnPlayerCreateItem(player, pItem, num_to_add);
+
             if (pItem->GetQuality() > ITEM_QUALITY_EPIC || (pItem->GetQuality() == ITEM_QUALITY_EPIC && pItem->GetItemLevel(player) >= MinNewsItemLevel))
                 if (Guild* guild = player->GetGuild())
                     guild->AddGuildNews(GUILD_NEWS_ITEM_CRAFTED, player->GetGUID(), 0, pProto->GetId());

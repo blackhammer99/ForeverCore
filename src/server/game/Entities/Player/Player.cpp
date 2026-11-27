@@ -16374,6 +16374,8 @@ void Player::RewardQuestPackage(uint32 questPackageId, ItemContext context, uint
                     {
                         Item* item = StoreNewItem(dest, questPackageItem->ItemID, true, GenerateItemRandomBonusListId(questPackageItem->ItemID), {}, context);
                         SendNewItem(item, questPackageItem->ItemQuantity, true, false);
+                        if (item)
+                            sScriptMgr->OnPlayerQuestRewardItem(this, item, questPackageItem->ItemQuantity);
                         continue;
                     }
                 }
@@ -16398,6 +16400,8 @@ void Player::RewardQuestPackage(uint32 questPackageId, ItemContext context, uint
                 {
                     Item* item = StoreNewItem(dest, questPackageItem->ItemID, true, GenerateItemRandomBonusListId(questPackageItem->ItemID), {}, context);
                     SendNewItem(item, questPackageItem->ItemQuantity, true, false);
+                    if (item)
+                        sScriptMgr->OnPlayerQuestRewardItem(this, item, questPackageItem->ItemQuantity);
                 }
             }
         }
@@ -16485,6 +16489,8 @@ void Player::RewardQuest(Quest const* quest, LootItemType rewardType, uint32 rew
                 {
                     Item* item = StoreNewItem(dest, itemId, true, GenerateItemRandomBonusListId(itemId), {}, ItemContext::Quest_Reward);
                     SendNewItem(item, quest->RewardItemCount[i], true, false);
+                    if (item)
+                        sScriptMgr->OnPlayerQuestRewardItem(this, item, quest->RewardItemCount[i]);
                 }
                 else if (quest->IsDFQuest())
                     SendItemRetrievalMail(itemId, quest->RewardItemCount[i], ItemContext::Quest_Reward);
@@ -16532,6 +16538,8 @@ void Player::RewardQuest(Quest const* quest, LootItemType rewardType, uint32 rew
                             {
                                 Item* item = StoreNewItem(dest, rewardId, true, GenerateItemRandomBonusListId(rewardId), {}, ItemContext::Quest_Reward);
                                 SendNewItem(item, quest->RewardChoiceItemCount[i], true, false);
+                                if (item)
+                                    sScriptMgr->OnPlayerQuestRewardItem(this, item, quest->RewardChoiceItemCount[i]);
                             }
                         }
 

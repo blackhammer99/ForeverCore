@@ -881,6 +881,12 @@ class TC_GAME_API PlayerScript : public ScriptObject
         // Called when a looted item was stored in the player's bags (map thread)
         virtual void OnLootItem(Player* player, Item* item);
 
+        // Called when an item made by a spell (profession recipe, conjure, ...) was stored in the player's bags (map thread)
+        virtual void OnCreateItem(Player* player, Item* item, uint32 count);
+
+        // Called when a quest reward item was stored in the player's bags (map thread)
+        virtual void OnQuestRewardItem(Player* player, Item* item, uint32 count);
+
         // Called after a player (alone or as group leader) joined a battleground queue
         virtual void OnBattlegroundQueueJoin(Player* player, uint32 bgTypeId, uint8 bracketId);
 
@@ -1382,6 +1388,8 @@ class TC_GAME_API ScriptMgr
         void OnPlayerRepop(Player* player);
         void OnMovieComplete(Player* player, uint32 movieId);
         void OnPlayerLootItem(Player* player, Item* item);
+        void OnPlayerCreateItem(Player* player, Item* item, uint32 count);
+        void OnPlayerQuestRewardItem(Player* player, Item* item, uint32 count);
         void OnPlayerBattlegroundQueueJoin(Player* player, uint32 bgTypeId, uint8 bracketId);
         void OnPlayerBattlegroundInvite(Player* player, uint32 instanceId, uint32 bgTypeId);
         void OnPlayerBattlegroundPortFailed(Player* player, uint8 reason, uint32 instanceId);
