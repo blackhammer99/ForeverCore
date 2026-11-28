@@ -1,0 +1,61 @@
+[worldserver]
+###################################################################################################
+# OPEN WORLD DIFFICULTY
+#
+#     Creature multipliers in the open world only. Dungeons, raids, battlegrounds and arenas are unaffected.
+#     They stack on top of the core Rate.Creature.* settings. 1.0 = no change.
+#     AttackTimeMultiplier: lower = faster attacks (0.9 = 10% faster).
+#     The values below are your AzerothCore settings (configs/modules/mod_open_world_difficulty.conf).
+#     Rename this file to mod_open_world_difficulty.conf to use them; without it every multiplier is 1.0.
+
+OpenWorldDifficulty.Enable = 1
+
+# Normal
+OpenWorldDifficulty.Normal.HealthMultiplier         = 2
+OpenWorldDifficulty.Normal.MeleeDamageMultiplier    = 1.25
+OpenWorldDifficulty.Normal.SpellDamageMultiplier    = 1.25
+OpenWorldDifficulty.Normal.PeriodicDamageMultiplier = 1.25
+OpenWorldDifficulty.Normal.HealingMultiplier        = 2
+OpenWorldDifficulty.Normal.ManaMultiplier           = 1.25
+OpenWorldDifficulty.Normal.ArmorMultiplier          = 1.135
+OpenWorldDifficulty.Normal.AttackTimeMultiplier     = 1
+
+# Elite
+OpenWorldDifficulty.Elite.HealthMultiplier         = 2
+OpenWorldDifficulty.Elite.MeleeDamageMultiplier    = 1.25
+OpenWorldDifficulty.Elite.SpellDamageMultiplier    = 1.25
+OpenWorldDifficulty.Elite.PeriodicDamageMultiplier = 1.25
+OpenWorldDifficulty.Elite.HealingMultiplier        = 2
+OpenWorldDifficulty.Elite.ManaMultiplier           = 1.25
+OpenWorldDifficulty.Elite.ArmorMultiplier          = 1.135
+OpenWorldDifficulty.Elite.AttackTimeMultiplier     = 1
+
+# Rare
+OpenWorldDifficulty.Rare.HealthMultiplier         = 2
+OpenWorldDifficulty.Rare.MeleeDamageMultiplier    = 1.25
+OpenWorldDifficulty.Rare.SpellDamageMultiplier    = 1.25
+OpenWorldDifficulty.Rare.PeriodicDamageMultiplier = 1.25
+OpenWorldDifficulty.Rare.HealingMultiplier        = 2
+OpenWorldDifficulty.Rare.ManaMultiplier           = 1.25
+OpenWorldDifficulty.Rare.ArmorMultiplier          = 1.135
+OpenWorldDifficulty.Rare.AttackTimeMultiplier     = 0.9
+
+# RareElite
+OpenWorldDifficulty.RareElite.HealthMultiplier         = 2
+OpenWorldDifficulty.RareElite.MeleeDamageMultiplier    = 1.25
+OpenWorldDifficulty.RareElite.SpellDamageMultiplier    = 1.25
+OpenWorldDifficulty.RareElite.PeriodicDamageMultiplier = 1.25
+OpenWorldDifficulty.RareElite.HealingMultiplier        = 2
+OpenWorldDifficulty.RareElite.ManaMultiplier           = 1.25
+OpenWorldDifficulty.RareElite.ArmorMultiplier          = 1.135
+OpenWorldDifficulty.RareElite.AttackTimeMultiplier     = 0.9
+
+# WorldBoss
+OpenWorldDifficulty.WorldBoss.HealthMultiplier         = 2
+OpenWorldDifficulty.WorldBoss.MeleeDamageMultiplier    = 1.25
+OpenWorldDifficulty.WorldBoss.SpellDamageMultiplier    = 1.25
+OpenWorldDifficulty.WorldBoss.PeriodicDamageMultiplier = 1.25
+OpenWorldDifficulty.WorldBoss.HealingMultiplier        = 2
+OpenWorldDifficulty.WorldBoss.ManaMultiplier           = 1.25
+OpenWorldDifficulty.WorldBoss.ArmorMultiplier          = 1.135
+OpenWorldDifficulty.WorldBoss.AttackTimeMultiplier     = 0.9

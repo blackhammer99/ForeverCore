@@ -5,10 +5,14 @@
  * - Rolls on looted items (loot window and auto-store), crafted items and quest reward items.
  *   Group rolls in this core end in the loot window, so they are covered by the loot hook.
  * - Weapons and armor of quality white to legendary; up to 3 enchants (70% / 65% / 60%, chained)
- *   in enchantment slots 0, 1 and 5.
+ *   in the three enchantment slots set by RandomEnchants.Slots (default 0,1,5 as on AzerothCore).
  * - Item level below 51: item_enchantment_random_early_pool. 51 and up: quality tier roll on
  *   item_enchantment_random_tiers.
  * - Reroll spell 900000 (wipes the three slots and rolls again) once that spell exists on this server.
+ *
+ * Slots: 0 = permanent (Enchanting), 1 = temporary (oils, stones, poisons, imbues), 5 = socket bonus. Slots 8-12 are
+ * unused by this core (random item stats are bonus lists here), are saved with the item, sent to the client and applied
+ * like any other slot, so RandomEnchants.Slots = "8,9,10" keeps the random enchants clear of all of those.
  */
 
 #include "Chat.h"
@@ -24,6 +28,9 @@
 #include "Spell.h"
 #include "SpellScript.h"
 #include "WorldSession.h"
+#include <array>
+#include <sstream>
+#include <string>
 
 namespace
 {
@@ -37,12 +44,58 @@ namespace
         RE_ORANGE
     };
 
-    constexpr EnchantmentSlot RE_SLOTS[3] =
+    constexpr std::array<EnchantmentSlot, 3> RE_DEFAULT_SLOTS =
     {
         EnchantmentSlot(0), // PERM_ENCHANTMENT_SLOT
         EnchantmentSlot(1), // TEMP_ENCHANTMENT_SLOT
         EnchantmentSlot(5)  // BONUS_ENCHANTMENT_SLOT
     };
+
+    // RandomEnchants.Slots: three different enchantment slots, comma separated (default "0,1,5").
+    // Gem socket slots 2-4 are not allowed. Anything invalid falls back to 0,1,5 with an error in the log.
+    std::array<EnchantmentSlot, 3> GetEnchantSlots()
+    {
+        std::string const setting = sConfigMgr->GetStringDefault("RandomEnchants.Slots", "0,1,5");
+
+        std::array<EnchantmentSlot, 3> slots = RE_DEFAULT_SLOTS;
+        std::stringstream stream(setting);
+        std::string token;
+        uint32 count = 0;
+        bool valid = true;
+        while (std::getline(stream, token, ','))
+        {
+            uint32 value = 0;
+            try
+            {
+                value = uint32(std::stoul(token));
+            }
+            catch (...)
+            {
+                valid = false;
+                break;
+            }
+
+            if (count >= 3 || value >= MAX_ENCHANTMENT_SLOT || (value >= SOCK_ENCHANTMENT_SLOT && value <= SOCK_ENCHANTMENT_SLOT_3))
+            {
+                valid = false;
+                break;
+            }
+
+            for (uint32 i = 0; i < count; ++i)
+                if (slots[i] == EnchantmentSlot(value))
+                    valid = false;
+
+            slots[count++] = EnchantmentSlot(value);
+        }
+
+        if (!valid || count != 3)
+        {
+            TC_LOG_ERROR("scripts", "mod-random-enchants: RandomEnchants.Slots = \"{}\" is not three different slots (0-1, 5-12); using 0,1,5", setting);
+            return RE_DEFAULT_SLOTS;
+        }
+
+        return slots;
+    }
 
     bool IsEnabled()
     {
@@ -173,6 +226,7 @@ namespace
             return;
 
         int32 slotRand[3] = { -1, -1, -1 };
+        std::array<EnchantmentSlot, 3> const enchantSlots = GetEnchantSlots();
 
         float enchantChance1 = sConfigMgr->GetFloatDefault("RandomEnchants.EnchantChance1", 70.0f);
         float enchantChance2 = sConfigMgr->GetFloatDefault("RandomEnchants.EnchantChance2", 65.0f);
@@ -198,9 +252,9 @@ namespace
                 continue;
             }
 
-            player->ApplyEnchantment(item, RE_SLOTS[i], false);
-            item->SetEnchantment(RE_SLOTS[i], uint32(slotRand[i]), 0, 0);
-            player->ApplyEnchantment(item, RE_SLOTS[i], true);
+            player->ApplyEnchantment(item, enchantSlots[i], false);
+            item->SetEnchantment(enchantSlots[i], uint32(slotRand[i]), 0, 0);
+            player->ApplyEnchantment(item, enchantSlots[i], true);
         }
 
         std::string name = proto->GetName(player->GetSession()->GetSessionDbcLocale());
@@ -321,7 +375,7 @@ class spell_random_enchants_reroll : public SpellScript
         if (!item)
             return;
 
-        for (EnchantmentSlot slot : RE_SLOTS)
+        for (EnchantmentSlot slot : GetEnchantSlots())
         {
             player->ApplyEnchantment(item, slot, false);
             item->SetEnchantment(slot, 0, 0, 0);

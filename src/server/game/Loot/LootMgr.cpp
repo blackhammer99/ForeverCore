@@ -310,7 +310,9 @@ bool LootStoreItem::Roll(bool rate) const
         {
             ItemTemplate const* pProto = sObjectMgr->GetItemTemplate(itemid);
 
-            float qualityModifier = pProto && rate && QualityToRate[pProto->GetQuality()] != MAX_RATES ? sWorld->getRate(QualityToRate[pProto->GetQuality()]) : 1.0f;
+            // Metro: Forever scarce gathering materials keep their normal chance and ignore the Rate.Drop.Item.<quality> settings
+            bool const isScarceMaterial = IsClassicScarceMaterial(itemid);
+            float qualityModifier = pProto && rate && !isScarceMaterial && QualityToRate[pProto->GetQuality()] != MAX_RATES ? sWorld->getRate(QualityToRate[pProto->GetQuality()]) : 1.0f;
 
             float scarceModifier = ClassicScarceMaterialChanceMod != 1.0f && IsClassicScarceMaterial(itemid) ? ClassicScarceMaterialChanceMod : 1.0f;
 

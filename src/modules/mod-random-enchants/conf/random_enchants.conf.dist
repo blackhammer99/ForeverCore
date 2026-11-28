@@ -65,3 +65,15 @@ RandomEnchants.EnchantChance2 = 65.0
 #        Default:     60.0
 
 RandomEnchants.EnchantChance3 = 60.0
+
+#
+#     RandomEnchants.Slots
+#        The three enchantment slots the random enchants go in, comma separated, all different.
+#        0 = permanent (Enchanting replaces it), 1 = temporary (oils, stones, poisons and imbues replace it),
+#        5 = socket bonus, 6 = prismatic socket, 7 = use effect, 8-12 = free in this core.
+#        Gem socket slots 2-4 are not allowed. Anything invalid falls back to 0,1,5.
+#        Only new rolls (and rerolls) use a changed setting; items already enchanted keep their slots.
+#        Default:     "0,1,5" (as on AzerothCore)
+#        Example:     "8,9,10" (clear of Enchanting, temporary enchants and sockets)
+
+RandomEnchants.Slots = "0,1,5"

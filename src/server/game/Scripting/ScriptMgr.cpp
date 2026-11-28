@@ -2474,6 +2474,11 @@ void ScriptMgr::ModifySpellDamageTaken(Unit* target, Unit* attacker, int32& dama
     FOREACH_SCRIPT(UnitScript)->ModifySpellDamageTaken(target, attacker, damage, spellInfo);
 }
 
+void ScriptMgr::OnCreatureUpdateLevelDependantStats(Creature* creature)
+{
+    FOREACH_SCRIPT(UnitScript)->OnCreatureUpdateLevelDependantStats(creature);
+}
+
 void ScriptMgr::OnUnitDeath(Unit* victim, Unit* killer)
 {
     FOREACH_SCRIPT(UnitScript)->OnUnitDeath(victim, killer);
@@ -2865,6 +2870,10 @@ void UnitScript::ModifyMeleeDamage(Unit* /*target*/, Unit* /*attacker*/, uint32&
 }
 
 void UnitScript::ModifySpellDamageTaken(Unit* /*target*/, Unit* /*attacker*/, int32& /*damage*/, SpellInfo const* /*spellInfo*/)
+{
+}
+
+void UnitScript::OnCreatureUpdateLevelDependantStats(Creature* /*creature*/)
 {
 }
 

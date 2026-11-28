@@ -46,6 +46,7 @@
 #include "Player.h"
 #include "PoolMgr.h"
 #include "QueryPackets.h"
+#include "ScriptMgr.h"
 #include "ScriptedGossip.h"
 #include "Spell.h"
 #include "SpellAuraEffects.h"
@@ -1722,6 +1723,7 @@ void Creature::UpdateLevelDependantStats()
             m_baseRangedAttackPower = stats->RangedAttackPower;
 
             SetStatFlatModifier(UNIT_MOD_ARMOR, BASE_VALUE, classicBase->Armor * classicStats->ArmorMultiplier);
+            sScriptMgr->OnCreatureUpdateLevelDependantStats(this);
             return;
         }
     }
@@ -1768,6 +1770,8 @@ void Creature::UpdateLevelDependantStats()
 
     float armor = GetBaseArmorForLevel(level);
     SetStatFlatModifier(UNIT_MOD_ARMOR, BASE_VALUE, armor);
+
+    sScriptMgr->OnCreatureUpdateLevelDependantStats(this);
 }
 
 void Creature::SelectWildBattlePetLevel()

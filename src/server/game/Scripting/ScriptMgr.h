@@ -477,6 +477,9 @@ class TC_GAME_API UnitScript : public ScriptObject
         // Called when Spell Damage is being Dealt
         virtual void ModifySpellDamageTaken(Unit* target, Unit* attacker, int32& damage, SpellInfo const* spellInfo);
 
+        // Called after a creature's level dependant stats (health, mana, damage, armor) were set: spawn, respawn, entry change (map thread)
+        virtual void OnCreatureUpdateLevelDependantStats(Creature* creature);
+
         // Called when a unit is killed, before the kill (loot, rewards, death state) is processed (map thread)
         virtual void OnUnitDeath(Unit* victim, Unit* killer);
 };
@@ -1444,6 +1447,7 @@ class TC_GAME_API ScriptMgr
         void ModifyPeriodicDamageAurasTick(Unit* target, Unit* attacker, uint32& damage);
         void ModifyMeleeDamage(Unit* target, Unit* attacker, uint32& damage);
         void ModifySpellDamageTaken(Unit* target, Unit* attacker, int32& damage, SpellInfo const* spellInfo);
+        void OnCreatureUpdateLevelDependantStats(Creature* creature);
         void OnUnitDeath(Unit* victim, Unit* killer);
 
     public: /* AreaTriggerEntityScript */
