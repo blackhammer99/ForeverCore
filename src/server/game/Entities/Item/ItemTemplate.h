@@ -949,7 +949,14 @@ struct TC_GAME_API ItemTemplate
 
     uint32 GetMaxStackSize() const
     {
-        return (ExtendedData->Stackable == 2147483647 || ExtendedData->Stackable <= 0) ? uint32(0x7FFFFFFF - 1) : uint32(ExtendedData->Stackable);
+        if (ExtendedData->Stackable == 2147483647 || ExtendedData->Stackable <= 0)
+            return uint32(0x7FFFFFFF - 1);
+
+        // Metro: everything that stacks stacks to 200 (as on the AzerothCore server); items that already stack higher keep theirs
+        if (ExtendedData->Stackable > 1 && ExtendedData->Stackable < 200)
+            return 200;
+
+        return uint32(ExtendedData->Stackable);
     }
 
     uint32 GetSkill() const;
