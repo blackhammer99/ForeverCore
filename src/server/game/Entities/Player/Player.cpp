@@ -28605,6 +28605,30 @@ void Player::UpdateAreaDependentAuras(uint32 newArea)
                 && spellInfo->CheckLocation(GetMapId(), m_zoneUpdateId, newArea, this) == SPELL_CAST_OK)
                 ApplyEquipSpell(spellInfo, item, true);
         }
+
+        // Metro: the same for enchantments (mod-random-enchants zone, biome and dungeon damage enchants): an equip spell of an
+        // enchantment that is limited to some areas is removed above when leaving them; cast it again when entering them
+        for (uint32 enchantSlot = 0; enchantSlot < MAX_ENCHANTMENT_SLOT; ++enchantSlot)
+        {
+            uint32 enchantId = item->GetEnchantmentId(EnchantmentSlot(enchantSlot));
+            if (!enchantId)
+                continue;
+
+            SpellItemEnchantmentEntry const* enchant = sSpellItemEnchantmentStore.LookupEntry(enchantId);
+            if (!enchant)
+                continue;
+
+            for (uint8 s = 0; s < MAX_ITEM_ENCHANTMENT_EFFECTS; ++s)
+            {
+                if (enchant->Effect[s] != ITEM_ENCHANTMENT_TYPE_EQUIP_SPELL || !enchant->EffectArg[s])
+                    continue;
+
+                SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(enchant->EffectArg[s], DIFFICULTY_NONE);
+                if (spellInfo && spellInfo->RequiredAreasID > 0 && !HasAura(spellInfo->Id, GetGUID(), item->GetGUID())
+                    && spellInfo->CheckLocation(GetMapId(), m_zoneUpdateId, newArea, this) == SPELL_CAST_OK)
+                    CastSpell(this, spellInfo->Id, item);
+            }
+        }
     }
 
     // some auras applied at subzone enter
