@@ -292,6 +292,18 @@ bool IsClassicScarceMaterial(uint32 itemId)
             return false;
     }
 }
+
+// Metro: other Forever drops that keep their normal chance and ignore the Rate.Drop.Item.<quality> settings
+bool IsMetroNormalRateDrop(uint32 itemId)
+{
+    switch (itemId)
+    {
+        case 248549:    // Waylaid Crate (uncommon; 2 % normal / 8 % elite or rare, 2026_11_20_41_world_forever_waylaid_crate_drops.sql)
+            return true;
+        default:
+            return false;
+    }
+}
 }
 
 void SetClassicScarceMaterialChanceMod(float mod)
@@ -311,7 +323,8 @@ bool LootStoreItem::Roll(bool rate) const
             ItemTemplate const* pProto = sObjectMgr->GetItemTemplate(itemid);
 
             // Metro: Forever scarce gathering materials keep their normal chance and ignore the Rate.Drop.Item.<quality> settings
-            bool const isScarceMaterial = IsClassicScarceMaterial(itemid);
+            // (and so do the other Forever drops in IsMetroNormalRateDrop, such as the Waylaid Crate)
+            bool const isScarceMaterial = IsClassicScarceMaterial(itemid) || IsMetroNormalRateDrop(itemid);
             float qualityModifier = pProto && rate && !isScarceMaterial && QualityToRate[pProto->GetQuality()] != MAX_RATES ? sWorld->getRate(QualityToRate[pProto->GetQuality()]) : 1.0f;
 
             float scarceModifier = ClassicScarceMaterialChanceMod != 1.0f && IsClassicScarceMaterial(itemid) ? ClassicScarceMaterialChanceMod : 1.0f;
