@@ -1,0 +1,22 @@
+[worldserver]
+###################################################################################################
+# ITEM UPGRADE OPTIONS (mod-item-upgrade)
+#
+#     Rename this file to item_upgrade.conf to use it, or copy the lines into zz-metro.conf.
+#     Without either, the defaults below are used.
+#
+#     ItemUpgrade.ItemLevelPerStone
+#        Item levels added by a stone whose spell has 0 base points. The stones in the hotfix file each carry their own
+#        amount (5, 10, 15, 20, 25) in their spell, so this is only a fallback.
+#        Default:     5
+
+ItemUpgrade.ItemLevelPerStone = 5
+
+#
+#     ItemUpgrade.MaxItemLevel
+#        Highest item level an item can be empowered to. 300 is the end of the client's stat table (RandPropPoints); the
+#        weapon damage, armor and durability tables reach 300 through hotfix file
+#        2026_11_29_96_hotfixes_metro_item_level_tables_to_300.sql. Higher values are treated as 300.
+#        Default:     300
+
+ItemUpgrade.MaxItemLevel = 300
