@@ -1,0 +1,25 @@
+# mod-jewelcrafting: Jewelcrafting systems that are not plain recipes.
+#   ScrapGear.cpp   Scrap Gear (spell 1420207) breaks weapons and armor into Brilliant Glass (990109), returns socketed gems and
+#                   refunds part of an item's Empowerment as Stones of Empowerment. Holds AddSC_mod_jewelcrafting.
+#   GemEffects.cpp  gem effects the core does not have (Renewal: a share of the damage you deal heals you).
+
+option(BUILD_MOD_JEWELCRAFTING "Build the mod-jewelcrafting module" 1)
+if(NOT BUILD_MOD_JEWELCRAFTING)
+  return()
+endif()
+
+add_library(mod-jewelcrafting STATIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/ScrapGear.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/GemEffects.cpp)
+
+target_link_libraries(mod-jewelcrafting
+  PRIVATE
+    trinity-core-interface
+  PUBLIC
+    game-interface)
+
+set_target_properties(mod-jewelcrafting
+  PROPERTIES
+    FOLDER "modules")
+
+trinity_add_module(mod-jewelcrafting AddSC_mod_jewelcrafting)
