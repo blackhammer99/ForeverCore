@@ -1364,6 +1364,11 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         uint32 GetXP() const { return m_activePlayerData->XP; }
         uint32 GetXPForNextLevel() const { return m_activePlayerData->NextLevelXP; }
         void SetXP(uint32 xp);
+        // Metro (mod-paragon): set the XP bar fields directly. SetXPField skips SetXP's creature scaling delta, so a paragon
+        // character at the level cap is never seen one level lower by scaling creatures while its bar is under half full.
+        void SetXPField(uint32 xp) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::XP), xp); }
+        void SetNextLevelXPField(uint32 xp) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::NextLevelXP), xp); }
+        void SetMaxLevelField(uint8 level) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::MaxLevel), level); }
         void GiveXP(uint32 xp, Unit* victim, float group_rate=1.0f);
         void GiveLevel(uint8 level);
         bool IsMaxLevel() const;

@@ -3138,7 +3138,8 @@ void GameObject::Use(Unit* user, bool ignoreCastInProgress /*= false*/)
                     /// @todo find reasonable value for fishing hole search
                     GameObject* fishingPool = caught ? LookupFishingHoleAround(20.0f + CONTACT_DISTANCE) : nullptr;
 
-                    if (caught)
+                    // Metro (mod-profession-experience): every fish caught can give experience
+                    if (caught && sScriptMgr->OnPlayerUpdateFishingSkill(player, playerFishingLevel, areaFishingLevel, chance, roll))
                         player->UpdateFishingSkill(fishingExpansion);
 
                     if (caught)

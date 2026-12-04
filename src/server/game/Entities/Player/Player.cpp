@@ -2306,6 +2306,10 @@ void Player::GiveXP(uint32 xp, Unit* victim, float group_rate)
 
     sScriptMgr->OnGivePlayerXP(this, xp, victim);
 
+    // Metro (mod-paragon): a script that took all of the XP (set it to 0) has handled it itself
+    if (xp < 1)
+        return;
+
     // XP to money conversion processed in Player::RewardQuest
     if (IsMaxLevel())
         return;
@@ -6048,6 +6052,9 @@ bool Player::UpdateCraftSkill(SpellInfo const* spellInfo, bool skillLineIsSkillu
 
             uint32 craft_skill_gain = _spell_idx->second->NumSkillUps * sWorld->getIntConfig(CONFIG_SKILL_GAIN_CRAFTING);
 
+            // Metro (mod-profession-experience): every craft can give experience
+            sScriptMgr->OnPlayerUpdateCraftingSkill(this, _spell_idx->second, skillupSkill, SkillValue, craft_skill_gain);
+
             return UpdateSkillPro(skillupSkill, SkillGainChance(SkillValue,
                 _spell_idx->second->TrivialSkillLineRankHigh,
                 (_spell_idx->second->TrivialSkillLineRankHigh + _spell_idx->second->TrivialSkillLineRankLow)/2,
@@ -6090,6 +6097,10 @@ bool Player::UpdateGatherSkill(uint32 skillId, uint32 skillValue, uint32 redLeve
             greenLevel = (yellowLevel + grayLevel) / 2;
         }
     }
+
+    // Metro (mod-profession-experience): every gather can give experience
+    sScriptMgr->OnPlayerUpdateGatheringSkill(this, skillEntry->ParentSkillLineID ? skillEntry->ParentSkillLineID : skillEntry->ID,
+        skillValue, grayLevel, greenLevel, yellowLevel, gatheringSkillGain);
 
     // For skinning and Mining chance decrease with level. 1-74 - no decrease, 75-149 - 2 times, 225-299 - 8 times
     // Classic 1.60: gathering levels the profession itself (Herbalism 182, Mining 186, Skinning 393), which has no parent line

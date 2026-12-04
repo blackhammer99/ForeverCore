@@ -1,0 +1,22 @@
+[worldserver]
+###################################################################################################
+# PARAGON
+#
+#     At the level cap the XP bar keeps filling. Every time it fills you gain 1 permanent talent point
+#     (up to 500) but stay at the level cap.
+#     Rename this file to mod_paragon.conf to change these values; without it the defaults below are used.
+#
+#     Paragon.Enable        - 1 = on, 0 = off.
+#     Paragon.Level         - The level where paragon starts. Must be the same as MaxPlayerLevel in
+#                             worldserver.conf, or the module switches itself off (see the server log).
+#     Paragon.BaseXP        - XP for the first paragon level. 0 = the same as going from level 59 to 60.
+#     Paragon.GrowthPercent - Each paragon level costs this % of BaseXP more than the one before it.
+#                             5 = paragon level 10 costs 1.45x, level 20 costs 1.95x, level 100 costs 5.95x.
+#                             0 = every paragon level costs the same.
+#     Paragon.LevelUpEffect - 1 = the normal level-up message and sound on each paragon level.
+
+Paragon.Enable        = 1
+Paragon.Level         = 60
+Paragon.BaseXP        = 0
+Paragon.GrowthPercent = 5
+Paragon.LevelUpEffect = 1

@@ -1203,7 +1203,9 @@ bool Aura::CanBeSaved() const
         return false;
 
     // don't save permanent auras triggered by items, they'll be recasted on login if necessary
-    if (!GetCastItemGUID().IsEmpty() && IsPermanent())
+    // Metro: except the stacking stat scrolls 80899-80903 (mod-stacking-scrolls), which keep their stacks through logout
+    // like on AzerothCore; nothing recasts them on login
+    if (!GetCastItemGUID().IsEmpty() && IsPermanent() && !(GetId() >= 80899 && GetId() <= 80903))
         return false;
 
     return true;

@@ -1,0 +1,63 @@
+[worldserver]
+###################################################################################################
+# PROFESSION EXPERIENCE
+#
+#     Crafting, gathering and fishing give a small part of a level. Same settings as the AzerothCore
+#     module mod-profession-experience. At level 60 the XP goes into paragon levels (mod-paragon).
+#     Rename this file to mod_profession_experience.conf to change these values; without it the
+#     defaults below are used.
+#
+#     ProfessionExperience.MultGray
+#     ProfessionExperience.MultGreen
+#     ProfessionExperience.MultYellow
+#     ProfessionExperience.MultOrange
+#         Multiplier when the recipe / node is this colour for you.
+#         Default: 0.0 / 0.75 / 1.0 / 1.25
+
+ProfessionExperience.MultGray   = 0.0
+ProfessionExperience.MultGreen  = 0.75
+ProfessionExperience.MultYellow = 1.0
+ProfessionExperience.MultOrange = 1.25
+
+#     ProfessionExperience.MultApprentice    1-75
+#     ProfessionExperience.MultJourneyman   76-150
+#     ProfessionExperience.MultExpert      151-225
+#     ProfessionExperience.MultArtisan     226-300
+#     ProfessionExperience.MultMaster      301-375
+#     ProfessionExperience.MultGrandMaster 376-450
+#         Multiplier by the recipe's / node's required skill. Default: 1.0 each.
+
+ProfessionExperience.MultApprentice  = 1.0
+ProfessionExperience.MultJourneyman  = 1.0
+ProfessionExperience.MultExpert      = 1.0
+ProfessionExperience.MultArtisan     = 1.0
+ProfessionExperience.MultMaster      = 1.0
+ProfessionExperience.MultGrandMaster = 1.0
+
+#     ProfessionExperience.MultCurve
+#         xp x MultCurve ^ (requiredSkill / 450), whole-number division as on AzerothCore, so it is
+#         1.0 for every Classic recipe (skill below 450). 0.0 = off. Default: 5.0
+
+ProfessionExperience.MultCurve = 5.0
+
+#     ProfessionExperience.*.Experience
+#         Part of a level gained per action (0.01 = 1% of the XP to the next level). 0.00 = off.
+#         Default: 0.01 for Fishing, Herbalism and Mining, 0.00 for the rest.
+
+ProfessionExperience.Alchemy.Experience        = 0.00
+ProfessionExperience.Blacksmith.Experience     = 0.00
+ProfessionExperience.Cooking.Experience        = 0.00
+ProfessionExperience.Disenchanting.Experience  = 0.00
+ProfessionExperience.Enchanting.Experience     = 0.00
+ProfessionExperience.Engineering.Experience    = 0.00
+ProfessionExperience.Fishing.Experience        = 0.01
+ProfessionExperience.FirstAid.Experience       = 0.00
+ProfessionExperience.Herbalism.Experience      = 0.01
+ProfessionExperience.Inscription.Experience    = 0.00
+ProfessionExperience.Jewelcrafting.Experience  = 0.00
+ProfessionExperience.Leatherworking.Experience = 0.00
+ProfessionExperience.Lockpick.Experience       = 0.00
+ProfessionExperience.Mining.Experience         = 0.01
+ProfessionExperience.Skinning.Experience       = 0.00
+ProfessionExperience.Smelting.Experience       = 0.00
+ProfessionExperience.Tailoring.Experience      = 0.00

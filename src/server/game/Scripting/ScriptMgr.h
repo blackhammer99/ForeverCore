@@ -82,6 +82,7 @@ struct PlayerChoiceResponse;
 struct Position;
 struct QuestObjective;
 struct SceneTemplate;
+struct SkillLineAbilityEntry;
 struct WorldStateTemplate;
 
 namespace Trinity::ChatCommands { struct ChatCommandBuilder; }
@@ -968,6 +969,18 @@ class TC_GAME_API PlayerScript : public ScriptObject
         // Called when a quest reward item was stored in the player's bags (map thread)
         virtual void OnQuestRewardItem(Player* player, Item* item, uint32 count);
 
+        // Metro (mod-profession-experience): called on every crafting skill-up check, before the skill-up roll (map thread).
+        // skillId is the profession itself (Classic child lines already turned into their parent).
+        virtual void OnUpdateCraftingSkill(Player* player, SkillLineAbilityEntry const* skill, uint32 skillId, uint32 currentLevel, uint32& gain);
+
+        // Metro (mod-profession-experience): called on every gathering skill-up check (herb, ore, skinning, lockpicking ...),
+        // before the skill-up roll (map thread). skillId is the profession itself.
+        virtual void OnUpdateGatheringSkill(Player* player, uint32 skillId, uint32 currentLevel, uint32 gray, uint32 green, uint32 yellow, uint32& gain);
+
+        // Metro (mod-profession-experience): called on every fish caught, before the fishing skill-up (map thread).
+        // Return false to stop the skill-up.
+        virtual bool OnUpdateFishingSkill(Player* player, int32 skill, int32 zoneSkill, int32 chance, int32 roll);
+
         // Called after a player (alone or as group leader) joined a battleground queue
         virtual void OnBattlegroundQueueJoin(Player* player, uint32 bgTypeId, uint8 bracketId);
 
@@ -1486,6 +1499,9 @@ class TC_GAME_API ScriptMgr
         void OnPlayerLootItem(Player* player, Item* item);
         void OnPlayerCreateItem(Player* player, Item* item, uint32 count);
         void OnPlayerQuestRewardItem(Player* player, Item* item, uint32 count);
+        void OnPlayerUpdateCraftingSkill(Player* player, SkillLineAbilityEntry const* skill, uint32 skillId, uint32 currentLevel, uint32& gain);
+        void OnPlayerUpdateGatheringSkill(Player* player, uint32 skillId, uint32 currentLevel, uint32 gray, uint32 green, uint32 yellow, uint32& gain);
+        bool OnPlayerUpdateFishingSkill(Player* player, int32 skill, int32 zoneSkill, int32 chance, int32 roll);
         void OnPlayerBattlegroundQueueJoin(Player* player, uint32 bgTypeId, uint8 bracketId);
         void OnPlayerBattlegroundInvite(Player* player, uint32 instanceId, uint32 bgTypeId);
         void OnPlayerBattlegroundPortFailed(Player* player, uint8 reason, uint32 instanceId);

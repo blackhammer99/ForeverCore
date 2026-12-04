@@ -2314,6 +2314,28 @@ void ScriptMgr::OnPlayerQuestRewardItem(Player* player, Item* item, uint32 count
     FOREACH_SCRIPT(PlayerScript)->OnQuestRewardItem(player, item, count);
 }
 
+// Metro (mod-profession-experience)
+void ScriptMgr::OnPlayerUpdateCraftingSkill(Player* player, SkillLineAbilityEntry const* skill, uint32 skillId, uint32 currentLevel, uint32& gain)
+{
+    FOREACH_SCRIPT(PlayerScript)->OnUpdateCraftingSkill(player, skill, skillId, currentLevel, gain);
+}
+
+// Metro (mod-profession-experience)
+void ScriptMgr::OnPlayerUpdateGatheringSkill(Player* player, uint32 skillId, uint32 currentLevel, uint32 gray, uint32 green, uint32 yellow, uint32& gain)
+{
+    FOREACH_SCRIPT(PlayerScript)->OnUpdateGatheringSkill(player, skillId, currentLevel, gray, green, yellow, gain);
+}
+
+// Metro (mod-profession-experience): every script is asked; any false stops the skill-up
+bool ScriptMgr::OnPlayerUpdateFishingSkill(Player* player, int32 skill, int32 zoneSkill, int32 chance, int32 roll)
+{
+    bool result = true;
+    FOR_SCRIPTS_RET(PlayerScript, itr, end, true)
+        if (!itr->second->OnUpdateFishingSkill(player, skill, zoneSkill, chance, roll))
+            result = false;
+    return result;
+}
+
 void ScriptMgr::OnPlayerBattlegroundQueueJoin(Player* player, uint32 bgTypeId, uint8 bracketId)
 {
     FOREACH_SCRIPT(PlayerScript)->OnBattlegroundQueueJoin(player, bgTypeId, bracketId);
@@ -3413,6 +3435,19 @@ void PlayerScript::OnCreateItem(Player* /*player*/, Item* /*item*/, uint32 /*cou
 
 void PlayerScript::OnQuestRewardItem(Player* /*player*/, Item* /*item*/, uint32 /*count*/)
 {
+}
+
+void PlayerScript::OnUpdateCraftingSkill(Player* /*player*/, SkillLineAbilityEntry const* /*skill*/, uint32 /*skillId*/, uint32 /*currentLevel*/, uint32& /*gain*/)
+{
+}
+
+void PlayerScript::OnUpdateGatheringSkill(Player* /*player*/, uint32 /*skillId*/, uint32 /*currentLevel*/, uint32 /*gray*/, uint32 /*green*/, uint32 /*yellow*/, uint32& /*gain*/)
+{
+}
+
+bool PlayerScript::OnUpdateFishingSkill(Player* /*player*/, int32 /*skill*/, int32 /*zoneSkill*/, int32 /*chance*/, int32 /*roll*/)
+{
+    return true;
 }
 
 void PlayerScript::OnBattlegroundQueueJoin(Player* /*player*/, uint32 /*bgTypeId*/, uint8 /*bracketId*/)
