@@ -8,7 +8,10 @@
  *   in the three enchantment slots set by RandomEnchants.Slots (default 0,1,5 as on AzerothCore).
  * - Item level below 51: item_enchantment_random_early_pool. 51 and up: quality tier roll on
  *   item_enchantment_random_tiers.
- * - Reroll spell 900000 (wipes the three slots and rolls again) once that spell exists on this server.
+ * - Reroll: Ancient Orb of Arcana (item 990172, Jewelcrafting recipe 1420305) casts spell 1420304 on a weapon or piece of
+ *   armor: the three random enchant slots are wiped and rolled again exactly as on loot (same tables, same chances, so a
+ *   reroll can also come up empty). The spell keeps SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC (156) with misc value 0 only for its
+ *   item targeting, like the Stones of Empowerment; its default effect is prevented. Bound through spell_script_names.
  *
  * Slots: 0 = permanent (Enchanting), 1 = temporary (oils, stones, poisons, imbues), 5 = socket bonus. Slots 8-12 are
  * unused by this core (random item stats are bonus lists here), are saved with the item, sent to the client and applied
@@ -345,37 +348,44 @@ public:
     }
 };
 
-// Reroll: wipes slots 0, 1 and 5 of the target item and rolls again.
-// Bound to spell 900000 through spell_script_names once that spell exists on this server.
+// 1420304 - Ancient Orb of Arcana: wipes the three random enchant slots (RandomEnchants.Slots) of the target item and rolls again.
+// Bound through spell_script_names. Only the caster's own items; weapons and armor, white to legendary (same rule as the rolls).
 class spell_random_enchants_reroll : public SpellScript
 {
     SpellCastResult CheckCast()
     {
         Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr;
         if (!player)
-            return SPELL_FAILED_BAD_TARGETS;
+            return SPELL_FAILED_DONT_REPORT;
 
         Item* item = GetExplTargetItem();
         if (!item)
+            return SPELL_FAILED_ITEM_NOT_FOUND;
+
+        if (item->GetOwnerGUID() != player->GetGUID())
             return SPELL_FAILED_BAD_TARGETS;
 
         if (!IsEligible(item->GetTemplate()))
-            return SPELL_FAILED_BAD_TARGETS;
+        {
+            player->GetSession()->SendNotification("Only weapons and armor can be rerolled.");
+            return SPELL_FAILED_DONT_REPORT;
+        }
 
         return SPELL_CAST_OK;
     }
 
-    void HandleAfterCast()
+    void HandleReroll(SpellEffIndex effIndex)
     {
+        // The effect is only used for its item targeting.
+        PreventHitDefaultEffect(effIndex);
+
         Player* player = GetCaster() ? GetCaster()->ToPlayer() : nullptr;
-        if (!player)
+        Item* item = GetHitItem();
+        if (!player || !item || item->GetOwnerGUID() != player->GetGUID() || !IsEligible(item->GetTemplate()))
             return;
 
-        Item* item = GetExplTargetItem();
-        if (!item)
-            return;
-
-        for (EnchantmentSlot slot : GetEnchantSlots())
+        std::array<EnchantmentSlot, 3> const enchantSlots = GetEnchantSlots();
+        for (EnchantmentSlot slot : enchantSlots)
         {
             player->ApplyEnchantment(item, slot, false);
             item->SetEnchantment(slot, 0, 0, 0);
@@ -383,12 +393,27 @@ class spell_random_enchants_reroll : public SpellScript
         }
 
         RollPossibleEnchant(player, item);
+
+        bool rolledAny = false;
+        for (EnchantmentSlot slot : enchantSlots)
+            if (item->GetEnchantmentId(slot))
+                rolledAny = true;
+
+        if (!rolledAny)
+        {
+            std::string name = item->GetTemplate()->GetName(player->GetSession()->GetSessionDbcLocale());
+            ChatHandler(player->GetSession()).PSendSysMessage("|cffFF0000 %s |rwas rerolled but received no random enchantments.", name.c_str());
+        }
+
+        TC_LOG_INFO("scripts", "mod-random-enchants: {} rerolled {} (entry {}), enchants {} / {} / {}.",
+            player->GetName(), item->GetGUID().ToString(), item->GetEntry(),
+            item->GetEnchantmentId(enchantSlots[0]), item->GetEnchantmentId(enchantSlots[1]), item->GetEnchantmentId(enchantSlots[2]));
     }
 
     void Register() override
     {
         OnCheckCast += SpellCheckCastFn(spell_random_enchants_reroll::CheckCast);
-        AfterCast += SpellCastFn(spell_random_enchants_reroll::HandleAfterCast);
+        OnEffectHitTarget += SpellEffectFn(spell_random_enchants_reroll::HandleReroll, EFFECT_0, SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC);
     }
 };
 
