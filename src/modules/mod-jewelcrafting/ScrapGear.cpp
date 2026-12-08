@@ -1,7 +1,13 @@
 /*
  * mod-jewelcrafting for ForeverCore (TrinityCore): Jewelcrafting's systems that are not plain recipes.
  *
- * Scrap Gear (spell 1420207) breaks a weapon or piece of armor into one Brilliant Glass (990109).
+ * Scrap Gear (spell 1420207) breaks a weapon or piece of armor into glass, picked by the item's quality (Dec 2026):
+ *   - Uncommon (green): Murky Glass (990173) at a chance set by the item's own item level, otherwise 1-3 Shards of Glass
+ *     (990108) instead: item level 1-15 20%, 16-30 35%, 31-45 50%, 46-55 65%, 56+ 80%.
+ *   - Rare (blue): Brilliant Glass (990109), always.
+ *   - Epic or better: Radiant Glass (990174), always.
+ *   Each glass opens into 1-3 Shards of Glass plus one Stone of Empowerment from its own loot table
+ *   (world file 2026_12_08_10_world_metro_scrap_glass_tiers.sql).
  *
  * - Which items: the same as Disenchanting. Weapons and armor of uncommon quality or better that the core's disenchant rules
  *   accept (Item::GetBaseDisenchantLoot: not conjured, not "no disenchant", not quest bound, not zone or map bound, does not
@@ -43,7 +49,12 @@
 namespace
 {
     constexpr uint32 SKILL_JEWELCRAFTING_FOREVER = 2933;   // the client's prototype Jewelcrafting (parent line)
-    constexpr uint32 ITEM_BRILLIANT_GLASS = 990109;
+    constexpr uint32 ITEM_BRILLIANT_GLASS = 990109;        // from rare (blue) items
+    constexpr uint32 ITEM_MURKY_GLASS = 990173;            // from uncommon (green) items, by chance
+    constexpr uint32 ITEM_RADIANT_GLASS = 990174;          // from epic or better items
+    constexpr uint32 ITEM_SHARD_OF_GLASS = 990108;         // a green item that misses Murky Glass gives 1-3 of these
+    constexpr uint32 FAILED_SHARDS_MIN = 1;
+    constexpr uint32 FAILED_SHARDS_MAX = 3;
 
     constexpr int32 UPGRADE_BONUS_LIST_BASE = 61000;       // mod-item-upgrade: 61000 + N = +N item levels
     constexpr int32 UPGRADE_BONUS_LIST_MAX_DELTA = 290;
@@ -71,6 +82,20 @@ namespace
     constexpr uint32 SKILLUP_YELLOW = 25;
     constexpr uint32 SKILLUP_GREEN = 50;
     constexpr uint32 SKILLUP_GREY = 100;
+
+    // Chance (percent) that a green item gives Murky Glass, by the item's own (template) item level.
+    uint32 GetMurkyGlassChance(uint32 itemLevel)
+    {
+        if (itemLevel <= 15)
+            return 20;
+        if (itemLevel <= 30)
+            return 35;
+        if (itemLevel <= 45)
+            return 50;
+        if (itemLevel <= 55)
+            return 65;
+        return 80;
+    }
 
     struct ItemToGive
     {
@@ -318,9 +343,36 @@ class spell_jewelcrafting_scrap_gear : public SpellScript
         // everything that comes back is read before the item is destroyed
         std::vector<ItemToGive> rewards;
 
+        // the glass, picked by quality; a green item that misses its Murky Glass roll gives 1-3 Shards of Glass instead
         ItemToGive glass;
-        glass.ItemId = ITEM_BRILLIANT_GLASS;
         glass.Count = 1;
+        std::string glassText;
+        uint32 const quality = item->GetQuality();
+        if (quality >= ITEM_QUALITY_EPIC)
+        {
+            glass.ItemId = ITEM_RADIANT_GLASS;
+            glassText = "Radiant Glass";
+        }
+        else if (quality == ITEM_QUALITY_RARE)
+        {
+            glass.ItemId = ITEM_BRILLIANT_GLASS;
+            glassText = "Brilliant Glass";
+        }
+        else
+        {
+            uint32 const baseItemLevel = item->GetTemplate()->GetBaseItemLevel();
+            if (urand(1, 100) <= GetMurkyGlassChance(baseItemLevel))
+            {
+                glass.ItemId = ITEM_MURKY_GLASS;
+                glassText = "Murky Glass";
+            }
+            else
+            {
+                glass.ItemId = ITEM_SHARD_OF_GLASS;
+                glass.Count = urand(FAILED_SHARDS_MIN, FAILED_SHARDS_MAX);
+                glassText = std::to_string(glass.Count) + " Shard(s) of Glass";
+            }
+        }
         rewards.push_back(glass);
 
         uint32 gemCount = 0;
@@ -383,13 +435,13 @@ class spell_jewelcrafting_scrap_gear : public SpellScript
 
         ChatHandler handler(player->GetSession());
         if (invested)
-            handler.PSendSysMessage("|cff1eff00%s|r scrapped: Brilliant Glass, %u gem(s) returned, %u stone(s) refunded (+%d of +%d item levels, %u%% rolled).",
-                name.c_str(), gemCount, stoneCount, refund, invested, percent);
+            handler.PSendSysMessage("|cff1eff00%s|r scrapped: %s, %u gem(s) returned, %u stone(s) refunded (+%d of +%d item levels, %u%% rolled).",
+                name.c_str(), glassText.c_str(), gemCount, stoneCount, refund, invested, percent);
         else
-            handler.PSendSysMessage("|cff1eff00%s|r scrapped: Brilliant Glass, %u gem(s) returned.", name.c_str(), gemCount);
+            handler.PSendSysMessage("|cff1eff00%s|r scrapped: %s, %u gem(s) returned.", name.c_str(), glassText.c_str(), gemCount);
 
-        TC_LOG_INFO("scripts", "[Jewelcrafting] {} scrapped {} (entry {}): {} gem(s), upgrade +{} -> refund +{} ({}%) in {} stone(s).",
-            player->GetName(), guid, entry, gemCount, invested, refund, percent, stoneCount);
+        TC_LOG_INFO("scripts", "[Jewelcrafting] {} scrapped {} (entry {}, quality {}): {}, {} gem(s), upgrade +{} -> refund +{} ({}%) in {} stone(s).",
+            player->GetName(), guid, entry, quality, glassText, gemCount, invested, refund, percent, stoneCount);
     }
 
     void Register() override
@@ -406,5 +458,5 @@ void AddSC_mod_jewelcrafting()
     RegisterSpellScript(spell_jewelcrafting_scrap_gear);
     AddSC_mod_jewelcrafting_gem_effects();
 
-    TC_LOG_INFO("server.loading", "[Jewelcrafting] Loaded Scrap Gear (spell 1420207 -> Brilliant Glass 990109, stone refunds, gems returned).");
+    TC_LOG_INFO("server.loading", "[Jewelcrafting] Loaded Scrap Gear (spell 1420207 -> Murky 990173 / Brilliant 990109 / Radiant 990174 Glass by quality, stone refunds, gems returned).");
 }
