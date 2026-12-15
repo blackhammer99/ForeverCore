@@ -2,6 +2,10 @@
 #   ScrapGear.cpp   Scrap Gear (spell 1420207) breaks weapons and armor into Brilliant Glass (990109), returns socketed gems and
 #                   refunds part of an item's Empowerment as Stones of Empowerment. Holds AddSC_mod_jewelcrafting.
 #   GemEffects.cpp  gem effects the core does not have (Renewal: a share of the damage you deal heals you).
+#   AncientOrbs.cpp Ancient Orbs: fully stackable area gems (count x value), and the designs Scrap Gear hands out.
+#   AncientCharms.cpp Ancient Charms (on-use effects as bag items with one shared cooldown) and the biome bonuses
+#                   the client only names in tooltips (doubled in Snowy areas and the like).
+#   ShieldEnchants.cpp shield enchant formulas (Enchanting) that Scrap Gear hands out.
 
 option(BUILD_MOD_JEWELCRAFTING "Build the mod-jewelcrafting module" 1)
 if(NOT BUILD_MOD_JEWELCRAFTING)
@@ -10,7 +14,10 @@ endif()
 
 add_library(mod-jewelcrafting STATIC
   ${CMAKE_CURRENT_SOURCE_DIR}/ScrapGear.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/GemEffects.cpp)
+  ${CMAKE_CURRENT_SOURCE_DIR}/GemEffects.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/AncientOrbs.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/AncientCharms.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/ShieldEnchants.cpp)
 
 target_link_libraries(mod-jewelcrafting
   PRIVATE

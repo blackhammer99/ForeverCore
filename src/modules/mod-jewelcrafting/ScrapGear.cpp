@@ -8,6 +8,12 @@
  *   - Epic or better: Radiant Glass (990174), always.
  *   Each glass opens into 1-3 Shards of Glass plus one Stone of Empowerment from its own loot table
  *   (world file 2026_12_08_10_world_metro_scrap_glass_tiers.sql).
+ * - An item with an area effect (Ancient Orbs, AncientOrbs.cpp) also gives that orb's design, unless the player already knows
+ *   the orb or has its design in the bags or bank.
+ * - An item with an on-use effect that has an Ancient Charm (AncientCharms.cpp) also gives that charm, unless the player
+ *   already has it in the bags or bank.
+ * - An item whose effect is a shield enchant (ShieldEnchants.cpp) also gives that Enchanting formula, unless the player
+ *   already knows it or has the formula in the bags or bank. One item can give several designs and formulas.
  *
  * - Which items: the same as Disenchanting. Weapons and armor of uncommon quality or better that the core's disenchant rules
  *   accept (Item::GetBaseDisenchantLoot: not conjured, not "no disenchant", not quest bound, not zone or map bound, does not
@@ -45,6 +51,10 @@
 #include <cmath>
 #include <string>
 #include <vector>
+
+void GetAncientOrbDesignsForScrap(Player const* player, uint32 itemEntry, std::vector<std::pair<uint32, std::string>>& designs); // AncientOrbs.cpp
+void GetShieldEnchantFormulasForScrap(Player const* player, uint32 itemEntry, std::vector<std::pair<uint32, std::string>>& formulas); // ShieldEnchants.cpp
+uint32 GetAncientCharmForScrap(Player const* player, uint32 itemEntry, std::string* charmName); // AncientCharms.cpp
 
 namespace
 {
@@ -315,8 +325,13 @@ class spell_jewelcrafting_scrap_gear : public SpellScript
             return SPELL_FAILED_DONT_REPORT;
         }
 
-        // room for the glass, the gems and the stones; the scrapped item's own slot is freed
-        uint32 const slotsNeeded = 1 + GetSocketedGemCount(target) + GetMostStoneKinds(GetUpgradeDelta(target));
+        // room for the glass, the gems, the stones, the designs and formulas, and an Ancient Charm; the scrapped item's own slot is freed
+        std::vector<std::pair<uint32, std::string>> discoveries;
+        GetAncientOrbDesignsForScrap(player, target->GetEntry(), discoveries);
+        GetShieldEnchantFormulasForScrap(player, target->GetEntry(), discoveries);
+        uint32 const designSlots = uint32(discoveries.size());
+        uint32 const charmSlots = GetAncientCharmForScrap(player, target->GetEntry(), nullptr) ? 1 : 0;
+        uint32 const slotsNeeded = 1 + GetSocketedGemCount(target) + GetMostStoneKinds(GetUpgradeDelta(target)) + designSlots + charmSlots;
         if (slotsNeeded > player->GetFreeInventorySlotCount() + 1)
         {
             player->SendEquipError(EQUIP_ERR_INV_FULL, nullptr, nullptr, ITEM_BRILLIANT_GLASS);
@@ -415,6 +430,28 @@ class spell_jewelcrafting_scrap_gear : public SpellScript
             }
         }
 
+        // Ancient Orb designs and shield enchant formulas the player has not learned yet
+        std::vector<std::pair<uint32, std::string>> discoveries;
+        GetAncientOrbDesignsForScrap(player, item->GetEntry(), discoveries);
+        GetShieldEnchantFormulasForScrap(player, item->GetEntry(), discoveries);
+        for (auto const& [discoveryItem, discoveryName] : discoveries)
+        {
+            ItemToGive designItem;
+            designItem.ItemId = discoveryItem;
+            designItem.Count = 1;
+            rewards.push_back(designItem);
+        }
+
+        // an Ancient Charm, when the item has an on-use effect the player does not carry as a charm yet
+        std::string charmName;
+        if (uint32 const charm = GetAncientCharmForScrap(player, item->GetEntry(), &charmName))
+        {
+            ItemToGive charmItem;
+            charmItem.ItemId = charm;
+            charmItem.Count = 1;
+            rewards.push_back(charmItem);
+        }
+
         std::string const name = item->GetTemplate()->GetName(player->GetSession()->GetSessionDbcLocale());
         uint32 const entry = item->GetEntry();
         std::string const guid = item->GetGUID().ToString();
@@ -440,6 +477,12 @@ class spell_jewelcrafting_scrap_gear : public SpellScript
         else
             handler.PSendSysMessage("|cff1eff00%s|r scrapped: %s, %u gem(s) returned.", name.c_str(), glassText.c_str(), gemCount);
 
+        for (auto const& [discoveryItem, discoveryName] : discoveries)
+            handler.PSendSysMessage("|cffa335eeYou discovered %s!|r", discoveryName.c_str());
+
+        if (!charmName.empty())
+            handler.PSendSysMessage("|cffa335eeYou recovered %s!|r", charmName.c_str());
+
         TC_LOG_INFO("scripts", "[Jewelcrafting] {} scrapped {} (entry {}, quality {}): {}, {} gem(s), upgrade +{} -> refund +{} ({}%) in {} stone(s).",
             player->GetName(), guid, entry, quality, glassText, gemCount, invested, refund, percent, stoneCount);
     }
@@ -452,11 +495,17 @@ class spell_jewelcrafting_scrap_gear : public SpellScript
 };
 
 void AddSC_mod_jewelcrafting_gem_effects(); // GemEffects.cpp
+void AddSC_mod_jewelcrafting_ancient_orbs(); // AncientOrbs.cpp
+void AddSC_mod_jewelcrafting_ancient_charms(); // AncientCharms.cpp
+void AddSC_mod_jewelcrafting_shield_enchants(); // ShieldEnchants.cpp
 
 void AddSC_mod_jewelcrafting()
 {
     RegisterSpellScript(spell_jewelcrafting_scrap_gear);
     AddSC_mod_jewelcrafting_gem_effects();
+    AddSC_mod_jewelcrafting_ancient_orbs();
+    AddSC_mod_jewelcrafting_ancient_charms();
+    AddSC_mod_jewelcrafting_shield_enchants();
 
     TC_LOG_INFO("server.loading", "[Jewelcrafting] Loaded Scrap Gear (spell 1420207 -> Murky 990173 / Brilliant 990109 / Radiant 990174 Glass by quality, stone refunds, gems returned).");
 }
