@@ -20,7 +20,8 @@
 -- upstream_spell 0 = this spell; upstream_kind 0 Damage, 1 ProcChance, 2 Restore). So a creature on both lists gets the bonus once,
 -- and creatures only on these lists (Sandfury trolls missing upstream, Winged, Qiraji, Silithid ...) get it too.
 -- Spells upstream scripts by hand (classic_spell_item_versus_bonus and Rend: Drain Life 16414, Corpse Eater 1299869, Smite 1299631,
--- Lightning Bolt 1292851, Holy Cleaver 1293787, Rend 14118) have no rows here, so nothing is doubled.
+-- Lightning Bolt 1292851, Holy Cleaver 1293787, Rend 14118; since 0.1.43 also Soulrip 1307288 and Light in the Dark 1307940) have no
+-- rows here, and Skyshatter 1307696 (upstream: Dragonkin) and Rotcleaver 1306622 (upstream: Undead) only keep the part upstream lacks.
 -- Read at server start. Safe to run again.
 
 USE forever_world;
@@ -4694,10 +4695,7 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 
 DELETE FROM `metro_creature_bonus`;
 INSERT INTO `metro_creature_bonus` (`spell_id`,`effect_index`,`kind`,`value`,`target_type`,`target_id`,`upstream_spell`,`upstream_kind`,`comment`) VALUES
-(1307940,0,1,1,1,6,0,0,'Light in the Dark (Abysswalker Greathammer): x$s2 to Undead and Demons'),
-(1307940,0,1,1,1,3,0,0,'Light in the Dark (Abysswalker Greathammer): x$s2 to Undead and Demons'),
-(1307696,0,1,1,1,2,0,0,'Skyshatter (Secare''alas): x$s2 to Dragonkin and Winged'),
-(1307696,0,1,1,2,13,0,0,'Skyshatter (Secare''alas): x$s2 to Dragonkin and Winged'),
+(1307696,0,1,1,2,13,0,0,'Skyshatter (Secare''alas): x$s2 to Winged (upstream 0.1.43 does Dragonkin)'),
 (1322218,0,1,1,2,7,0,0,'Holy Forgefire (Verigan''s Fist): x$s2 to Fire and Earth Elementals'),
 (1322218,0,1,1,2,1,0,0,'Holy Forgefire (Verigan''s Fist): x$s2 to Fire and Earth Elementals'),
 (1302279,0,1,1,2,1,0,0,'Stoneshatter: x$s2 to Earth Elementals, Golems, Titan-forged'),
@@ -4712,9 +4710,7 @@ INSERT INTO `metro_creature_bonus` (`spell_id`,`effect_index`,`kind`,`value`,`ta
 (1294339,0,1,1,2,4,0,0,'Farraki Enforcement (The Chief''s Enforcer): x$s2 damage to Trolls'),
 (1300783,0,1,1,2,4,0,0,'Slaughter (Angerforge''s Battle Axe): x$s2 to Trolls and Orcs'),
 (1300783,0,1,1,2,11,0,0,'Slaughter (Angerforge''s Battle Axe): x$s2 to Trolls and Orcs'),
-(1306622,0,1,1,2,9,0,0,'Rotcleaver (Wyr''raendor): x$s2 to Plants and Undead'),
-(1306622,0,1,1,1,6,0,0,'Rotcleaver (Wyr''raendor): x$s2 to Plants and Undead'),
-(1307288,0,1,1,1,6,0,0,'Soulrip (Soulrip Staff): x$s2 to Undead'),
+(1306622,0,1,1,2,9,0,0,'Rotcleaver (Wyr''raendor): x$s2 to Plants (upstream 0.1.43 does Undead)'),
 (1295039,0,1,2,1,1,0,0,'Serpentbane: x$s3 to Beast and Serpentine (direct)'),
 (1295039,0,1,2,2,12,0,0,'Serpentbane: x$s3 to Beast and Serpentine (direct)'),
 (1295039,1,1,2,1,1,0,0,'Serpentbane: x$s3 to Beast and Serpentine (over time)'),
@@ -4758,15 +4754,13 @@ INSERT INTO `spell_script_names` (`spell_id`,`ScriptName`) VALUES
 (1302279,'spell_metro_creature_bonus'),
 (1305424,'spell_metro_creature_bonus'),
 (1306622,'spell_metro_creature_bonus'),
-(1307288,'spell_metro_creature_bonus'),
 (1307696,'spell_metro_creature_bonus'),
 (1307792,'spell_metro_creature_bonus'),
-(1307940,'spell_metro_creature_bonus'),
 (1317432,'spell_metro_creature_bonus'),
 (1322218,'spell_metro_creature_bonus'),
 (1325229,'spell_metro_creature_bonus');
 
--- Check: 15 families, 4611 members, 45 bonus rows, 23 script rows
+-- Check: 15 families, 4611 members, 40 bonus rows, 21 script rows
 SELECT (SELECT COUNT(*) FROM `metro_creature_family`) AS families,
        (SELECT COUNT(*) FROM `metro_creature_family_member`) AS members,
        (SELECT COUNT(*) FROM `metro_creature_bonus`) AS bonuses,
