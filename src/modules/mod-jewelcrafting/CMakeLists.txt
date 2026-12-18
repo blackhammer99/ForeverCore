@@ -6,6 +6,7 @@
 #   AncientCharms.cpp Ancient Charms (on-use effects as bag items with one shared cooldown) and the biome bonuses
 #                   the client only names in tooltips (doubled in Snowy areas and the like).
 #   ShieldEnchants.cpp shield enchant formulas (Enchanting) that Scrap Gear hands out.
+#   CreatureTypeBonuses.cpp creature families and the bonuses against them (Earth Elementals, Undead, Naga ...).
 
 option(BUILD_MOD_JEWELCRAFTING "Build the mod-jewelcrafting module" 1)
 if(NOT BUILD_MOD_JEWELCRAFTING)
@@ -17,7 +18,8 @@ add_library(mod-jewelcrafting STATIC
   ${CMAKE_CURRENT_SOURCE_DIR}/GemEffects.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/AncientOrbs.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/AncientCharms.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/ShieldEnchants.cpp)
+  ${CMAKE_CURRENT_SOURCE_DIR}/ShieldEnchants.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/CreatureTypeBonuses.cpp)
 
 target_link_libraries(mod-jewelcrafting
   PRIVATE

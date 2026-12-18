@@ -498,6 +498,7 @@ void AddSC_mod_jewelcrafting_gem_effects(); // GemEffects.cpp
 void AddSC_mod_jewelcrafting_ancient_orbs(); // AncientOrbs.cpp
 void AddSC_mod_jewelcrafting_ancient_charms(); // AncientCharms.cpp
 void AddSC_mod_jewelcrafting_shield_enchants(); // ShieldEnchants.cpp
+void AddSC_mod_jewelcrafting_creature_bonuses(); // CreatureTypeBonuses.cpp
 
 void AddSC_mod_jewelcrafting()
 {
@@ -506,6 +507,7 @@ void AddSC_mod_jewelcrafting()
     AddSC_mod_jewelcrafting_ancient_orbs();
     AddSC_mod_jewelcrafting_ancient_charms();
     AddSC_mod_jewelcrafting_shield_enchants();
+    AddSC_mod_jewelcrafting_creature_bonuses();
 
     TC_LOG_INFO("server.loading", "[Jewelcrafting] Loaded Scrap Gear (spell 1420207 -> Murky 990173 / Brilliant 990109 / Radiant 990174 Glass by quality, stone refunds, gems returned).");
 }
