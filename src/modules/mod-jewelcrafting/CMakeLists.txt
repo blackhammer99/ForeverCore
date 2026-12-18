@@ -7,6 +7,8 @@
 #                   the client only names in tooltips (doubled in Snowy areas and the like).
 #   ShieldEnchants.cpp shield enchant formulas (Enchanting) that Scrap Gear hands out.
 #   CreatureTypeBonuses.cpp creature families and the bonuses against them (Earth Elementals, Undead, Naga ...).
+#   CharmEffects.cpp rules of the creature-type charms (Devilsaur Glare, Flamebreak, Sayaad Charm, Tidal Charm).
+#   AncientOrbProcs.cpp proc rates of the Ancient Orbs that copy an item's proc (procs per minute or chance x orb count).
 
 option(BUILD_MOD_JEWELCRAFTING "Build the mod-jewelcrafting module" 1)
 if(NOT BUILD_MOD_JEWELCRAFTING)
@@ -19,7 +21,9 @@ add_library(mod-jewelcrafting STATIC
   ${CMAKE_CURRENT_SOURCE_DIR}/AncientOrbs.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/AncientCharms.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ShieldEnchants.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/CreatureTypeBonuses.cpp)
+  ${CMAKE_CURRENT_SOURCE_DIR}/CreatureTypeBonuses.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/AncientOrbProcs.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/CharmEffects.cpp)
 
 target_link_libraries(mod-jewelcrafting
   PRIVATE

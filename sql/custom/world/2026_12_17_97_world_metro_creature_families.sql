@@ -43,7 +43,7 @@ CREATE TABLE `metro_creature_bonus` (
   `spell_id` INT UNSIGNED NOT NULL,
   `effect_index` TINYINT UNSIGNED NOT NULL DEFAULT 0,
   `kind` TINYINT UNSIGNED NOT NULL,
-  `value` FLOAT NOT NULL DEFAULT 0,
+  `value` DOUBLE NOT NULL DEFAULT 0,
   `target_type` TINYINT UNSIGNED NOT NULL DEFAULT 0,
   `target_id` INT UNSIGNED NOT NULL DEFAULT 0,
   `upstream_spell` INT UNSIGNED NOT NULL DEFAULT 0,
@@ -1282,10 +1282,6 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (7507,12),
 (7508,12),
 (7509,12),
-(7553,13),
-(7562,12),
-(7565,12),
-(7567,12),
 (7572,11),
 (7584,9),
 (7606,11),
@@ -1573,12 +1569,12 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (10788,4),
 (10799,3),
 (10802,4),
-(10807,13);
-INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
+(10807,13),
 (10822,4),
 (10823,4),
 (10839,11),
-(10856,4),
+(10856,4);
+INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (10880,11),
 (10882,12),
 (10882,13),
@@ -1880,7 +1876,6 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (13197,9),
 (13218,11),
 (13221,13),
-(13256,1),
 (13284,11),
 (13285,9),
 (13301,15),
@@ -2074,13 +2069,13 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (15114,12),
 (15115,4),
 (15115,11),
-(15122,12);
-INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
+(15122,12),
 (15131,4),
 (15136,11),
 (15163,9),
 (15204,12),
-(15204,13),
+(15204,13);
+INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (15205,3),
 (15205,8),
 (15207,12),
@@ -2194,6 +2189,10 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (15761,4),
 (15765,11),
 (15776,11),
+(15785,4),
+(15786,11),
+(15791,11),
+(15792,4),
 (15796,11),
 (15806,14),
 (15807,3),
@@ -2575,9 +2574,9 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (31228,9),
 (31229,9),
 (31397,4),
-(31397,11);
+(31397,11),
+(31412,11);
 INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
-(31412,11),
 (31416,11),
 (31417,11),
 (31420,11),
@@ -3076,9 +3075,9 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (50318,10),
 (50327,13),
 (50327,14),
-(50440,11);
+(50440,11),
+(50735,12);
 INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
-(50735,12),
 (50741,15),
 (50745,15),
 (50746,15),
@@ -3162,7 +3161,6 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (53069,4),
 (53074,9),
 (53140,7),
-(53153,1),
 (53181,4),
 (53401,7),
 (53622,7),
@@ -3577,10 +3575,10 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (105652,13),
 (105666,12),
 (105666,13),
-(105767,7);
-INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
+(105767,7),
 (106005,9),
-(106030,11),
+(106030,11);
+INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (106054,11),
 (106443,9),
 (106491,11),
@@ -4078,10 +4076,10 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (155528,11),
 (155529,11),
 (156301,13),
-(156731,11);
-INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
+(156731,11),
 (156845,11),
-(156933,11),
+(156933,11);
+INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (156964,11),
 (156966,11),
 (156967,11),
@@ -4470,6 +4468,7 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (256830,13),
 (256881,11),
 (256892,11),
+(256952,4),
 (256952,11),
 (257056,13),
 (257285,4),
@@ -4509,6 +4508,7 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (259981,11),
 (260042,11),
 (260096,5),
+(260154,8),
 (260205,4),
 (260213,4),
 (260214,4),
@@ -4517,6 +4517,8 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (260343,11),
 (260383,11),
 (260386,11),
+(260422,4),
+(260422,11),
 (260425,4),
 (260440,11),
 (260443,4),
@@ -4577,10 +4579,10 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (264074,4),
 (264333,9),
 (264370,11),
-(264473,13),
-(264663,11),
-(264850,13);
+(264473,13);
 INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
+(264663,11),
+(264850,13),
 (264867,13),
 (265216,7),
 (265788,4),
@@ -4600,6 +4602,7 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (267327,11),
 (267328,11),
 (267329,4),
+(267527,4),
 (267838,11),
 (268048,4),
 (268168,13),
@@ -4640,6 +4643,11 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (271346,11),
 (271348,11),
 (271351,11),
+(271356,8),
+(271405,10),
+(271411,10),
+(271412,10),
+(271419,13),
 (271458,2),
 (271460,2),
 (271462,2),
@@ -4677,7 +4685,6 @@ INSERT INTO `metro_creature_family_member` (`entry`,`family_id`) VALUES
 (275703,9),
 (275708,9),
 (275811,4),
-(276003,1),
 (276078,11),
 (276099,9),
 (276101,13),
@@ -4734,10 +4741,14 @@ INSERT INTO `metro_creature_bonus` (`spell_id`,`effect_index`,`kind`,`value`,`ta
 (443265,1,4,0,1,3,0,0,'Infernal Lasso: only Demons and Beasts are rooted (1312052)'),
 (443265,1,4,0,1,1,0,0,'Infernal Lasso: only Demons and Beasts are rooted (1312052)'),
 (1307792,0,6,1,1,2,0,0,'Bark of the Scale: only on killing a Dragonkin that gives experience'),
-(1305424,0,6,1,1,2,0,0,'Shard of the Scale: only on killing a Dragonkin that gives experience');
+(1305424,0,6,1,1,2,0,0,'Shard of the Scale: only on killing a Dragonkin that gives experience'),
+(1421163,0,6,1,1,2,0,0,'Ancient Orb of Bark of the Scale: only on killing a Dragonkin that gives experience'),
+(1421164,0,6,1,1,2,0,0,'Ancient Orb of the Shard of the Scale: only on killing a Dragonkin that gives experience'),
+(835,0,3,1317288,2,5,0,0,'Tidal Charm: Naga are stunned longer (1317288, which also refunds 80% of the cooldown: CharmEffects.cpp)');
 
 DELETE FROM `spell_script_names` WHERE `ScriptName` = 'spell_metro_creature_bonus';
 INSERT INTO `spell_script_names` (`spell_id`,`ScriptName`) VALUES
+(835,'spell_metro_creature_bonus'),
 (12731,'spell_metro_creature_bonus'),
 (13184,'spell_metro_creature_bonus'),
 (21951,'spell_metro_creature_bonus'),
@@ -4758,9 +4769,11 @@ INSERT INTO `spell_script_names` (`spell_id`,`ScriptName`) VALUES
 (1307792,'spell_metro_creature_bonus'),
 (1317432,'spell_metro_creature_bonus'),
 (1322218,'spell_metro_creature_bonus'),
-(1325229,'spell_metro_creature_bonus');
+(1325229,'spell_metro_creature_bonus'),
+(1421163,'spell_metro_creature_bonus'),
+(1421164,'spell_metro_creature_bonus');
 
--- Check: 15 families, 4611 members, 40 bonus rows, 21 script rows
+-- Check: 15 families, 4618 members, 43 bonus rows, 24 script rows
 SELECT (SELECT COUNT(*) FROM `metro_creature_family`) AS families,
        (SELECT COUNT(*) FROM `metro_creature_family_member`) AS members,
        (SELECT COUNT(*) FROM `metro_creature_bonus`) AS bonuses,
