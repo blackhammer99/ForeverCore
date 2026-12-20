@@ -5917,16 +5917,42 @@ void Spell::TakeReagents()
     if (p_caster->CanNoReagentCast(m_spellInfo))
         return;
 
-    // Classic 1.60 Legacy perk Optimization 1225460: "Materials used by your Engineering, Blacksmithing, Leatherworking, and Tailoring recipes
-    // have a $s1% chance per item to be refunded on completing the recipe." A refunded material is simply not taken.
+    // Classic 1.60 Legacy perk Optimization 1225460 (Blizzard never put it in a tree; Metro: Professions tree 1187, above Working Overtime,
+    // hotfixes 2026_12_19_10). Blizzard's text named Engineering, Blacksmithing, Leatherworking and Tailoring; Metro: every crafting
+    // profession counts: "Materials used by your crafting recipes have a $s1% chance per item to be refunded on completing the recipe."
+    // Alchemy, Blacksmithing, Enchanting, Engineering, Leatherworking, Tailoring, Cooking, First Aid and Metro's Jewelcrafting (2933).
+    // Gathering (Mining smelting, Herbalism, Skinning) and class tradeskills (Poisons) do not count. A child skill line counts as its
+    // parent. A refunded material is simply not taken.
     int32 refundChance = p_caster->GetClassicLegacyPerkAmount(1225460, EFFECT_0);
     if (refundChance > 0)
     {
+        auto isOptimizedSkill = [](uint32 skill)
+        {
+            switch (skill)
+            {
+                case SKILL_ALCHEMY:
+                case SKILL_BLACKSMITHING:
+                case SKILL_ENCHANTING:
+                case SKILL_ENGINEERING:
+                case SKILL_LEATHERWORKING:
+                case SKILL_TAILORING:
+                case SKILL_COOKING:
+                case 129: // First Aid (not in this core's SkillType list; Meticulous in SpellEffects.cpp uses 129 too)
+                case 2933: // Jewelcrafting (the client's prototype profession, renamed by Metro, hotfixes 2026_11_30_01)
+                    return true;
+                default:
+                    return false;
+            }
+        };
+
         SkillLineAbilityMapBounds bounds = sSpellMgr->GetSkillLineAbilityMapBounds(m_spellInfo->Id);
-        bool const optimizedRecipe = std::any_of(bounds.first, bounds.second, [](auto const& pair)
+        bool const optimizedRecipe = std::any_of(bounds.first, bounds.second, [&isOptimizedSkill](auto const& pair)
         {
             uint32 const skill = pair.second->SkillLine;
-            return skill == SKILL_ENGINEERING || skill == SKILL_BLACKSMITHING || skill == SKILL_LEATHERWORKING || skill == SKILL_TAILORING;
+            if (isOptimizedSkill(skill))
+                return true;
+            SkillLineEntry const* skillLine = sSkillLineStore.LookupEntry(skill);
+            return skillLine && skillLine->ParentSkillLineID && isOptimizedSkill(skillLine->ParentSkillLineID);
         });
         if (!optimizedRecipe)
             refundChance = 0;
