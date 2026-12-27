@@ -8,10 +8,17 @@
 --   .bok attune <1-5>   -> attunes an element
 --   with every STATE    -> [BOK]1:ELEMENTS:attuned (0 none):fire:frost:nature:shadow:arcane
 --   with every sync     -> [BOK]1:PAGES:element:item ID:item ID... one line per element, so new items need no new addon
+--   with every STATE    -> [BOK]1:SPELLS:slots:next slot:given up:item ID,points,1 if empowered:... (several lines when long)
+--   with every sync     -> [BOK]1:CLASS:class ID, then one [BOK]1:GRIMOIRE:item ID:spell ID:percent:name:text per Grimoire
+--   .bok empower <item ID>, .bok write <item ID>  -> casts, like attune
+--   .bok release <item ID>, .bok give <item ID>   -> at once
+--   .bok sync sets      -> sync, and before it [BOK]1:SET, PIECE and BONUS lines: all sets of the class. Asked once per session.
+--   with every STATE    -> [BOK]1:SETS:set,bits of the slots in the book:...
+--   .bok piece <item ID> -> a cast that destroys that set piece and writes it into the book
 --   errors              -> [BOK]1:ERROR:text
---   add, all and attune first get [BOK]1:CAST:seconds: a cast starts, the new STATE comes when it is finished
+--   add, all, attune, empower and write first get [BOK]1:CAST:seconds: a cast starts, the new STATE comes when it is finished
 -- The client does not let addons send chat in combat, so the book can be read in combat but not changed.
--- Written so far: the Attributes and Elements chapters.
+-- Written so far: the Attributes, Elements, Class and Sets chapters.
 
 local ADDON_NAME = ...
 
@@ -42,10 +49,22 @@ local ELEMENTS = {
 	{ name = "Arcane", icon = 132849, items = {}, source = "Dropped by arcane elementals, Highborne ghosts and mana demons. Skinned from blue dragonkin." },
 }
 
+-- the Grimoires of the player's class, all from the server: { item, spell, percent, name, text, points, empowered }
+local GRIMOIRES = {}
+local GRIMOIRES_PER_WRITE = 3
+local GRIMOIRE_ROWS = 24            -- two columns of 12 per page; more Grimoires get more pages
+
+-- the sets, all from the server: { id, name, source, slots = { { slot, name, items } }, bonuses = { { pieces, spell, text } }, bits }
+local SETS = {}
+local setsLoaded = false            -- the list arrived this session
+local SET_ROWS = 12                 -- sets per page
+local PIECE_ROWS = 9
+
 local CHAPTERS = {
 	{ name = "Attributes", open = true, text = "All of these are always active." },
 	{ name = "Elements", open = true, text = "Only the attuned element is active." },
-	{ name = "Sets",     text = "Item set bonuses will be collected here, piece by piece." },
+	{ name = "Class", open = true, text = "" },
+	{ name = "Sets", open = true, text = "Pieces are destroyed. Their set bonuses stay forever." },
 	{ name = "Utility",  text = "Mana, health and other helpful pages will be collected here." },
 }
 
@@ -62,6 +81,13 @@ local resist                        -- points per element, nil until the server 
 local attuned = 0                   -- 0 = none, else the index in ELEMENTS
 local chapter, selected = 1, 1
 local selectedElement               -- nil = the attuned one
+local slots, nextSlot, givenUp      -- nil until the server answered
+local selectedGrimoire = 1
+local grimoirePage = 1
+local selectedSet = 1
+local setPage = 1
+local confirmPiece                  -- the item whose "Add" was clicked once
+local confirmGiveUp                 -- the item whose "Give up one" was clicked once
 local waitingSince
 local castUntil                     -- a cast of ours is running until about then
 local notice                        -- error text of the last request
@@ -91,6 +117,48 @@ local function AllScrollCount()
 	for _, stat in ipairs(STATS) do count = count + StatScrollCount(stat) end
 	for _, element in ipairs(ELEMENTS) do
 		for _, itemID in ipairs(element.items) do count = count + ItemCount(itemID) end
+	end
+	for _, grimoire in ipairs(GRIMOIRES) do count = count + ItemCount(grimoire.item) end
+	return count
+end
+
+-- without the one that is worn: the server never takes that
+local function BagCount(itemID)
+	local equipped = (C_Item and C_Item.IsEquippedItem) or IsEquippedItem
+	local count = ItemCount(itemID)
+	if count > 0 and equipped and equipped(itemID) then count = count - 1 end
+	return count
+end
+
+local function HasSlot(set, slot)
+	return math.floor(set.bits / 2 ^ slot) % 2 == 1
+end
+
+local function PieceCount(set)
+	local count = 0
+	for _, piece in ipairs(set.slots) do
+		if HasSlot(set, piece.slot) then count = count + 1 end
+	end
+	return count
+end
+
+-- the first version of a missing piece that is in the bags
+local function PieceInBags(set, piece)
+	if HasSlot(set, piece.slot) then return end
+	for _, itemID in ipairs(piece.items) do
+		if BagCount(itemID) > 0 then return itemID end
+	end
+end
+
+local function SpellIcon(spellID)
+	local get = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
+	return (get and get(spellID)) or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
+local function EmpoweredCount()
+	local count = 0
+	for _, grimoire in ipairs(GRIMOIRES) do
+		if grimoire.empowered then count = count + 1 end
 	end
 	return count
 end
@@ -162,6 +230,8 @@ local function IsOurs(msg)
 	return type(msg) == "string" and msg:sub(1, #PREFIX) == PREFIX
 end
 
+local readingSet
+
 local function ReadAnswer(msg)
 	waitingSince = nil
 	local kind, rest = msg:sub(#PREFIX + 1):match("^(%u+):(.*)$")
@@ -193,9 +263,68 @@ local function ReadAnswer(msg)
 		for value in rest:gmatch("%d+") do values[#values + 1] = tonumber(value) end
 		local element = ELEMENTS[table.remove(values, 1) or 0]
 		if element then element.items = values end
+	elseif kind == "CLASS" then
+		GRIMOIRES = {}
+	elseif kind == "GRIMOIRE" then
+		local item, spell, percent, name, text = rest:match("^(%d+):(%d+):(%d+):([^:]+):(.*)$")
+		if item then
+			GRIMOIRES[#GRIMOIRES + 1] = { item = tonumber(item), spell = tonumber(spell), percent = tonumber(percent), name = name, text = text, points = 0 }
+		end
+	elseif kind == "SPELLS" then
+		local count, following, spare, entries = rest:match("^(%d+):([^:]*):(%d+)(.*)$")
+		if count then
+			slots, nextSlot, givenUp = tonumber(count), following, tonumber(spare)
+			for item, amount, active in entries:gmatch(":(%d+),(%d+),(%d)") do
+				for _, grimoire in ipairs(GRIMOIRES) do
+					if grimoire.item == tonumber(item) then
+						grimoire.points = tonumber(amount)
+						grimoire.empowered = active == "1"
+					end
+				end
+			end
+		end
+	elseif kind == "SET" then
+		local id, name, source = rest:match("^(%d+):([^:]*):(.*)$")
+		id = tonumber(id)
+		if id then
+			local set
+			for _, other in ipairs(SETS) do
+				if other.id == id then set = other end
+			end
+			if not set then
+				set = { id = id, bits = 0 }
+				SETS[#SETS + 1] = set
+			end
+			set.name, set.source, set.slots, set.bonuses = name, source, {}, {}
+			readingSet = set
+		end
+		return
+	elseif kind == "PIECE" then
+		local id, slot, name, items = rest:match("^(%d+):(%d+):([^:]*)(.*)$")
+		if readingSet and readingSet.id == tonumber(id) then
+			local piece = { slot = tonumber(slot), name = name, items = {} }
+			for item in items:gmatch("%d+") do piece.items[#piece.items + 1] = tonumber(item) end
+			readingSet.slots[#readingSet.slots + 1] = piece
+		end
+		return
+	elseif kind == "BONUS" then
+		local id, pieces, spell, text = rest:match("^(%d+):(%d+):(%d+):(.*)$")
+		if readingSet and readingSet.id == tonumber(id) then
+			readingSet.bonuses[#readingSet.bonuses + 1] = { pieces = tonumber(pieces), spell = tonumber(spell), text = text }
+		end
+		return
+	elseif kind == "SETS" then
+		setsLoaded = true
+		for id, bits in rest:gmatch("(%d+),(%d+)") do
+			for _, set in ipairs(SETS) do
+				if set.id == tonumber(id) then set.bits = tonumber(bits) end
+			end
+		end
 	elseif kind == "ERROR" then
 		notice = rest
 	end
+	confirmPiece = nil
+	confirmGiveUp = nil
 	Refresh()
 end
 
@@ -207,8 +336,8 @@ end
 
 local function CreateTab(parent, index)
 	local tab = CreateFrame("Button", nil, parent)
-	tab:SetSize(226, 36)
-	tab:SetPoint("TOPLEFT", parent, "TOPLEFT", 78 + (index - 1) * 234, -30)
+	tab:SetSize(180, 36)
+	tab:SetPoint("TOPLEFT", parent, "TOPLEFT", 78 + (index - 1) * 186, -30)
 	tab.art = tab:CreateTexture(nil, "BACKGROUND")
 	tab.art:SetAllPoints()
 	tab.label = Label(tab, 15, GOLD, "CENTER")
@@ -217,6 +346,8 @@ local function CreateTab(parent, index)
 	tab:SetScript("OnClick", function()
 		chapter = index
 		notice = nil
+		confirmPiece = nil
+		confirmGiveUp = nil
 		Refresh()
 	end)
 	return tab
@@ -259,6 +390,103 @@ local function CreateStatRow(page, index)
 		notice = nil
 		Refresh()
 	end)
+	return row
+end
+
+local function CreateGrimoireRow(page, index)
+	local perColumn = GRIMOIRE_ROWS / 2
+	local column = index > perColumn and 1 or 0
+	local row = CreateFrame("Button", nil, page)
+	row:SetSize(212, 26)
+	row:SetPoint("TOPLEFT", page, "TOPLEFT", 40 + column * 218, -113 - (index - 1 - column * perColumn) * 27)
+
+	row.chosen = row:CreateTexture(nil, "BACKGROUND")
+	row.chosen:SetAllPoints()
+	row.chosen:SetColorTexture(1, 0.93, 0.70, 0.45)
+	-- a dark red bar marks the empowered spells
+	row.mark = row:CreateTexture(nil, "BORDER")
+	row.mark:SetColorTexture(0.55, 0.08, 0.05, 0.9)
+	row.mark:SetPoint("LEFT", 0, 0)
+	row.mark:SetSize(3, 22)
+
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetSize(22, 22)
+	row.icon:SetPoint("LEFT", 7, 0)
+	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	row.name = Label(row, 14, INK)
+	row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
+	row.value = Label(row, 15, INK, "RIGHT")
+	row.value:SetPoint("RIGHT", -6, 0)
+
+	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	row:SetScript("OnClick", function()
+		selectedGrimoire = (grimoirePage - 1) * GRIMOIRE_ROWS + index
+		notice = nil
+		confirmGiveUp = nil
+		Refresh()
+	end)
+	return row
+end
+
+local function CreateSetRow(page, index)
+	local row = CreateFrame("Button", nil, page)
+	row:SetSize(430, 26)
+	row:SetPoint("TOPLEFT", page, "TOPLEFT", 40, -113 - (index - 1) * 27)
+
+	row.chosen = row:CreateTexture(nil, "BACKGROUND")
+	row.chosen:SetAllPoints()
+	row.chosen:SetColorTexture(1, 0.93, 0.70, 0.45)
+	-- a dark red bar marks the sets that give at least one bonus
+	row.mark = row:CreateTexture(nil, "BORDER")
+	row.mark:SetColorTexture(0.55, 0.08, 0.05, 0.9)
+	row.mark:SetPoint("LEFT", 0, 0)
+	row.mark:SetSize(3, 22)
+
+	row.name = Label(row, 15, INK)
+	row.name:SetPoint("LEFT", 12, 0)
+	row.value = Label(row, 15, INK, "RIGHT")
+	row.value:SetPoint("RIGHT", -6, 0)
+
+	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	row:SetScript("OnClick", function()
+		selectedSet = (setPage - 1) * SET_ROWS + index
+		notice = nil
+		confirmPiece = nil
+		Refresh()
+	end)
+	return row
+end
+
+local function CreatePieceRow(page, index)
+	local row = CreateFrame("Frame", nil, page)
+	row:SetSize(PAGE_WIDTH - 86, 20)
+	row:SetPoint("TOPLEFT", page, "TOPLEFT", 44, -124 - (index - 1) * 21)
+	row:EnableMouse(true)
+	row:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetItemByID(row.itemID)
+		GameTooltip:Show()
+	end)
+	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetSize(18, 18)
+	row.icon:SetPoint("LEFT", 0, 0)
+	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	row.name = Label(row, 14, INK)
+	row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
+	row.state = Label(row, 13, INK_SOFT, "RIGHT")
+	row.state:SetPoint("RIGHT", -6, 0)
+	row.add = Button(row, 120, 20, function()
+		if confirmPiece == row.itemID then
+			confirmPiece = nil
+			Send("piece " .. row.itemID)
+		else
+			confirmPiece = row.itemID
+		end
+		Refresh()
+	end)
+	row.add:SetPoint("RIGHT", -2, 0)
 	return row
 end
 
@@ -346,6 +574,40 @@ local function CreateWindow()
 	frame.rows = {}
 	for index = 1, #STATS do frame.rows[index] = CreateStatRow(frame.left, index) end
 
+	frame.grimoireRows = {}
+	for index = 1, GRIMOIRE_ROWS do frame.grimoireRows[index] = CreateGrimoireRow(frame.left, index) end
+
+	frame.setRows = {}
+	for index = 1, SET_ROWS do frame.setRows[index] = CreateSetRow(frame.left, index) end
+	frame.pieceRows = {}
+	for index = 1, PIECE_ROWS do frame.pieceRows[index] = CreatePieceRow(frame.right, index) end
+	frame.right.bonuses = Label(frame.right, 13, INK)
+	frame.right.bonuses:SetWidth(PAGE_WIDTH - 90)
+
+	-- turns the pages of the Class and Sets chapters; only shown when one page isn't enough
+	local function TurnPage(step)
+		if chapter == 4 then
+			setPage = setPage + step
+			selectedSet = (setPage - 1) * SET_ROWS + 1
+			confirmPiece = nil
+		else
+			grimoirePage = grimoirePage + step
+			selectedGrimoire = (grimoirePage - 1) * GRIMOIRE_ROWS + 1
+		end
+		notice = nil
+		confirmGiveUp = nil
+		Refresh()
+	end
+	frame.nextPage = Button(frame.left, 28, 24, function() TurnPage(1) end)
+	frame.nextPage:SetPoint("TOPRIGHT", -36, -52)
+	frame.nextPage:SetText(">")
+	frame.pageText = Label(frame.left, 14, INK_SOFT, "CENTER")
+	frame.pageText:SetPoint("RIGHT", frame.nextPage, "LEFT", -6, 0)
+	frame.pageText:SetWidth(80)
+	frame.previousPage = Button(frame.left, 28, 24, function() TurnPage(-1) end)
+	frame.previousPage:SetPoint("RIGHT", frame.pageText, "LEFT", -6, 0)
+	frame.previousPage:SetText("<")
+
 	frame.right.big = Label(frame.right, 34, INK, "RIGHT")
 	frame.right.big:SetPoint("TOPRIGHT", -46, -50)
 	frame.right.from = Label(frame.right, 15, INK_SOFT)
@@ -356,12 +618,42 @@ local function CreateWindow()
 	frame.right.bagEmpty = Label(frame.right, 15, INK_SOFT)
 	frame.right.bagEmpty:SetPoint("TOPLEFT", 44, -230)
 	frame.attune = Button(frame.right, 190, 28, function()
-		Send("attune " .. (selectedElement or 1))
+		local grimoire = GRIMOIRES[selectedGrimoire]
+		if chapter ~= 3 then
+			Send("attune " .. (selectedElement or 1))
+		elseif grimoire then
+			Send((grimoire.empowered and "release " or "empower ") .. grimoire.item)
+		end
 		Refresh()
 	end)
 	frame.attune:SetPoint("TOPLEFT", 42, -161)
 	frame.bagRows = {}
 	for index = 1, #RANKS do frame.bagRows[index] = CreateBagRow(frame.right, index) end
+
+	-- the Class chapter: 3 unwanted Grimoires become 1 of the player's choice
+	frame.right.tradeTitle = Label(frame.right, 18, INK)
+	frame.right.tradeTitle:SetPoint("TOPLEFT", 44, -290)
+	frame.right.tradeText = Label(frame.right, 15, INK_SOFT)
+	frame.right.tradeText:SetPoint("TOPLEFT", 44, -316)
+	frame.right.tradeText:SetWidth(PAGE_WIDTH - 90)
+	frame.giveUp = Button(frame.right, 190, 28, function()
+		local grimoire = GRIMOIRES[selectedGrimoire]
+		if not grimoire then return end
+		if confirmGiveUp == grimoire.item then
+			confirmGiveUp = nil
+			Send("give " .. grimoire.item)
+		else
+			confirmGiveUp = grimoire.item
+		end
+		Refresh()
+	end)
+	frame.giveUp:SetPoint("TOPLEFT", 42, -384)
+	frame.write = Button(frame.right, 190, 28, function()
+		local grimoire = GRIMOIRES[selectedGrimoire]
+		if grimoire then Send("write " .. grimoire.item) end
+		Refresh()
+	end)
+	frame.write:SetPoint("LEFT", frame.giveUp, "RIGHT", 14, 0)
 
 	frame.total = Label(frame, 20, GOLD)
 	frame.total:SetPoint("BOTTOMLEFT", 30, 44)
@@ -407,6 +699,18 @@ function Refresh()
 	left.title:SetText(current.name)
 	left.text:SetText(current.text)
 
+	if chapter == 3 then
+		local className = UnitClass("player")
+		left.title:SetText(className or current.name)
+		if not slots then
+			left.text:SetText("")
+		elseif #GRIMOIRES == 0 then
+			left.text:SetText("There are no Grimoires for your class yet.")
+		else
+			left.text:SetText(EmpoweredCount() .. " of " .. slots .. " empowered. Next slot at " .. nextSlot .. ".")
+		end
+	end
+
 	if chapter == 2 and not selectedElement then selectedElement = attuned > 0 and attuned or 1 end
 
 	for index, row in ipairs(window.rows) do
@@ -433,6 +737,84 @@ function Refresh()
 		end
 	end
 
+	local pages = math.max(1, math.ceil(#GRIMOIRES / GRIMOIRE_ROWS))
+	if grimoirePage > pages then grimoirePage = pages end
+	local setPages = math.max(1, math.ceil(#SETS / SET_ROWS))
+	if setPage > setPages then setPage = setPages end
+	local shownPage, shownPages = 1, 1
+	if chapter == 3 then shownPage, shownPages = grimoirePage, pages end
+	if chapter == 4 then shownPage, shownPages = setPage, setPages end
+	local manyPages = shownPages > 1
+	window.previousPage:SetShown(manyPages)
+	window.previousPage:SetEnabled(shownPage > 1)
+	window.nextPage:SetShown(manyPages)
+	window.nextPage:SetEnabled(shownPage < shownPages)
+	window.pageText:SetText(manyPages and ("Page " .. shownPage .. " of " .. shownPages) or "")
+
+	local firstGrimoire = (grimoirePage - 1) * GRIMOIRE_ROWS
+	for index, row in ipairs(window.grimoireRows) do
+		local grimoire = chapter == 3 and GRIMOIRES[firstGrimoire + index]
+		row:SetShown(grimoire and true or false)
+		if grimoire then
+			local alpha = grimoire.empowered and 1 or (grimoire.points > 0 and 0.75 or 0.5)
+			row.icon:SetTexture(SpellIcon(grimoire.spell))
+			row.icon:SetAlpha(alpha)
+			row.name:SetText(grimoire.name)
+			row.name:SetAlpha(alpha)
+			row.value:SetText(grimoire.points > 0 and ("+" .. grimoire.points * grimoire.percent .. "%") or (ItemCount(grimoire.item) > 0 and "in bags") or "")
+			row.value:SetAlpha(alpha)
+			row.mark:SetShown(grimoire.empowered and true or false)
+			row.chosen:SetShown(firstGrimoire + index == selectedGrimoire)
+		end
+	end
+
+	-- which set bonuses count already, and from which set: the same bonus of another set adds nothing
+	local bonusFrom = {}
+	for _, set in ipairs(SETS) do
+		local count = PieceCount(set)
+		for _, bonus in ipairs(set.bonuses) do
+			if bonus.pieces <= count and not bonusFrom[bonus.spell] then bonusFrom[bonus.spell] = set end
+		end
+	end
+
+	local firstSet = (setPage - 1) * SET_ROWS
+	for index, row in ipairs(window.setRows) do
+		local set = chapter == 4 and SETS[firstSet + index]
+		row:SetShown(set and true or false)
+		if set then
+			local count, inBags = PieceCount(set), 0
+			for _, piece in ipairs(set.slots) do
+				if PieceInBags(set, piece) then inBags = inBags + 1 end
+			end
+			row.name:SetText(set.name)
+			row.name:SetAlpha((count > 0 or inBags > 0) and 1 or 0.6)
+			row.value:SetText((inBags > 0 and (inBags .. " in bags    ") or "") .. count .. "/" .. #set.slots)
+			row.value:SetAlpha((count > 0 or inBags > 0) and 1 or 0.6)
+			row.mark:SetShown(set.bonuses[1] ~= nil and count >= set.bonuses[1].pieces)
+			row.chosen:SetShown(firstSet + index == selectedSet)
+		end
+	end
+
+	local set = chapter == 4 and SETS[selectedSet]
+	for index, row in ipairs(window.pieceRows) do
+		local piece = set and set.slots[index]
+		row:SetShown(piece and true or false)
+		if piece then
+			local owned = HasSlot(set, piece.slot)
+			local bagItem = PieceInBags(set, piece)
+			row.itemID = bagItem or piece.items[1]
+			row.icon:SetTexture(ItemIcon(row.itemID))
+			row.icon:SetAlpha((owned or bagItem) and 1 or 0.5)
+			row.name:SetText(piece.name)
+			row.name:SetAlpha((owned or bagItem) and 1 or 0.6)
+			row.state:SetText(owned and "In your book" or "")
+			row.add:SetShown(bagItem and true or false)
+			row.add:SetText(confirmPiece and confirmPiece == bagItem and "Destroy it?" or "Add")
+			row.add:SetEnabled(writable and not waitingSince)
+		end
+	end
+	window.right.bonuses:SetText("")
+
 	local shownBagRows = 0
 	local moreItems = false
 	local function AddBagRow(itemID, name, count)
@@ -449,7 +831,12 @@ function Refresh()
 		row.add:SetEnabled(writable and not waitingSince)
 	end
 
-	window.attune:SetShown(chapter == 2)
+	local grimoire = chapter == 3 and GRIMOIRES[selectedGrimoire]
+	window.attune:SetShown(chapter == 2 or (grimoire and true or false))
+	window.giveUp:SetShown(grimoire and true or false)
+	window.write:SetShown(grimoire and true or false)
+	right.tradeTitle:SetText(grimoire and "Trade" or "")
+	right.tradeText:SetText("")
 	if chapter == 1 then
 		local stat = STATS[selected]
 		local scrollName = stat.scroll or stat.name
@@ -481,6 +868,49 @@ function Refresh()
 		end
 		if moreItems then right.bagTitle:SetText("In your bags (some not shown)") end
 		right.bagEmpty:SetText(shownBagRows == 0 and "Nothing for this element right now." or "")
+	elseif grimoire then
+		local ready = slots ~= nil and writable and not waitingSince
+		local full = EmpoweredCount() >= (slots or 0)
+		right.title:SetText(grimoire.name)
+		right.big:SetText("+" .. grimoire.points * grimoire.percent .. "%")
+		right.text:SetText(grimoire.text)
+		right.from:SetText(grimoire.percent .. "% per Grimoire, active only while empowered.")
+		window.attune:SetText((grimoire.empowered and "Free this slot") or (grimoire.points > 0 and full and "No free slot") or "Empower")
+		window.attune:SetEnabled(ready and (grimoire.empowered or (grimoire.points > 0 and not full)) or false)
+		right.bagTitle:SetText("In your bags")
+		local count = ItemCount(grimoire.item)
+		if count > 0 then AddBagRow(grimoire.item, "Grimoire of Empowered " .. grimoire.name, count) end
+		right.bagEmpty:SetText(count == 0 and "No Grimoires for this right now." or "")
+		right.tradeText:SetText("Give up 3 Grimoires you don't want, from any pages, to write 1 of your choice. Given up: " .. (givenUp or 0) .. ".")
+		window.giveUp:SetText(confirmGiveUp == grimoire.item and "Click again to confirm" or "Give up one of these")
+		window.giveUp:SetEnabled(ready and grimoire.points > 0)
+		window.write:SetText("Write one of these")
+		window.write:SetEnabled(ready and (givenUp or 0) >= GRIMOIRES_PER_WRITE)
+	elseif set then
+		local count = PieceCount(set)
+		right.title:SetText(set.name)
+		right.big:SetText("")
+		right.text:SetText(count .. " of " .. #set.slots .. " pieces. " .. set.source)
+		right.from:SetText("")
+		right.bagTitle:SetText("")
+		right.bagEmpty:SetText("")
+		local lines = {}
+		for _, bonus in ipairs(set.bonuses) do
+			local line = "(" .. bonus.pieces .. ") " .. bonus.text
+			local other = bonusFrom[bonus.spell]
+			if other and other ~= set then line = line .. " |cff8c1a10(already active)|r" end
+			lines[#lines + 1] = bonus.pieces <= count and line or ("|cff7a6040" .. line .. "|r")
+		end
+		right.bonuses:ClearAllPoints()
+		right.bonuses:SetPoint("TOPLEFT", 44, -124 - #set.slots * 21 - 8)
+		right.bonuses:SetText(table.concat(lines, "\n"))
+	elseif chapter == 3 or chapter == 4 then
+		right.title:SetText("")
+		right.big:SetText("")
+		right.text:SetText("")
+		right.from:SetText("")
+		right.bagTitle:SetText("")
+		right.bagEmpty:SetText("")
 	else
 		right.title:SetText("Not written yet")
 		right.big:SetText("")
@@ -499,6 +929,17 @@ function Refresh()
 		for _, value in ipairs(resist or {}) do sum = sum + value end
 		totalText = resist and (sum .. " resistance collected") or ""
 	end
+	if chapter == 3 then
+		local sum = 0
+		for _, entry in ipairs(GRIMOIRES) do sum = sum + entry.points end
+		totalText = slots and (sum .. (sum == 1 and " Grimoire" or " Grimoires") .. " collected") or ""
+	end
+	if chapter == 4 then
+		local sum = 0
+		for _, entry in ipairs(SETS) do sum = sum + PieceCount(entry) end
+		totalText = setsLoaded and (sum .. (sum == 1 and " set piece" or " set pieces") .. " in your book") or ""
+		if setsLoaded and #SETS == 0 then left.text:SetText("There are no sets for your class yet.") end
+	end
 	window.total:SetText(totalText)
 	window.status:SetText(notice or (waitingSince and "Asking the server...") or (castUntil and "Stand still until the cast is finished.") or (InCombatLockdown() and "You can't change the book in combat.") or "")
 
@@ -516,7 +957,7 @@ function BookOfKnowledge_Toggle()
 	end
 	notice = nil
 	window:Show()
-	if not InCombatLockdown() then Send("sync") end
+	if not InCombatLockdown() then Send(#SETS == 0 and "sync sets" or "sync") end
 	Refresh()
 end
 

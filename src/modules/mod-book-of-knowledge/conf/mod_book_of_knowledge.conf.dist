@@ -16,6 +16,16 @@
 #     BookOfKnowledge.ResistanceChance.Elite   - Elites have this many times that chance.
 #     BookOfKnowledge.ResistanceChance.Rare    - Rares and rare elites.
 #     BookOfKnowledge.ResistanceChance.Boss    - Bosses. 20 = 100% from level 50.
+#
+#     The Class chapter: the chance in percent that a creature in a dungeon or raid drops a Grimoire for the looter's class.
+#     Creatures that are gray to the looter never do. Exact chances too. Needs a server restart.
+#
+#     BookOfKnowledge.GrimoireChance.Trash     - Every normal and elite creature.
+#     BookOfKnowledge.GrimoireChance.Boss      - Bosses.
+#
+#     BookOfKnowledge.DemonheartLifeTap        - 1 = this module makes the 5-piece bonus of Demonheart Raiment work (20% more mana from
+#                                                Life Tap), in the book and worn. The server has no script for it (December 2026).
+#                                                Set it to 0 if an update adds one, or the bonus counts twice. Needs a server restart.
 
 BookOfKnowledge.ScrollDropPercent        = 33.33
 BookOfKnowledge.RemoveScrollsFromVendors = 1
@@ -23,3 +33,6 @@ BookOfKnowledge.ResistanceChance         = "0.25 0.5 0.75 1.25 2.5 5"
 BookOfKnowledge.ResistanceChance.Elite   = 2
 BookOfKnowledge.ResistanceChance.Rare    = 5
 BookOfKnowledge.ResistanceChance.Boss    = 20
+BookOfKnowledge.GrimoireChance.Trash     = 0.05
+BookOfKnowledge.GrimoireChance.Boss      = 3
+BookOfKnowledge.DemonheartLifeTap        = 1
