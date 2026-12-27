@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="BOOKOFKNOWLEDGE_TOGGLE" header="BOOKOFKNOWLEDGE" category="ADDONS">
+        BookOfKnowledge_Toggle()
+    </Binding>
+</Bindings>

@@ -1,0 +1,25 @@
+[worldserver]
+###################################################################################################
+# BOOK OF KNOWLEDGE
+#
+#     Rename this file to mod_book_of_knowledge.conf to change these values; without it the defaults below are used.
+#
+#     BookOfKnowledge.ScrollDropPercent        - How many of the stat and armor scrolls that would have dropped really do,
+#                                                in percent. 33.33 = 2/3 fewer, 100 = the normal amount, 0 = none.
+#     BookOfKnowledge.RemoveScrollsFromVendors - 1 = no vendor sells stat or armor scrolls, 0 = vendors sell them as usual.
+#                                                Needs a server restart.
+#
+#     The Elements chapter: the chance in percent that a listed creature gives a resistance item, on its corpse or when skinned.
+#     Exact chances, the drop rates in worldserver.conf do not change them. Needs a server restart.
+#
+#     BookOfKnowledge.ResistanceChance         - Normal creatures of level 1-10, 11-20, 21-30, 31-40, 41-49, and 50 and up.
+#     BookOfKnowledge.ResistanceChance.Elite   - Elites have this many times that chance.
+#     BookOfKnowledge.ResistanceChance.Rare    - Rares and rare elites.
+#     BookOfKnowledge.ResistanceChance.Boss    - Bosses. 20 = 100% from level 50.
+
+BookOfKnowledge.ScrollDropPercent        = 33.33
+BookOfKnowledge.RemoveScrollsFromVendors = 1
+BookOfKnowledge.ResistanceChance         = "0.25 0.5 0.75 1.25 2.5 5"
+BookOfKnowledge.ResistanceChance.Elite   = 2
+BookOfKnowledge.ResistanceChance.Rare    = 5
+BookOfKnowledge.ResistanceChance.Boss    = 20

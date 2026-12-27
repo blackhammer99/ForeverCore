@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: Book of Knowledge
+## Notes: The window of your Book of Knowledge: the permanent stats you collected. Click the minimap button or type /bok.
+## Author: Metro
+## Version: 1.2.1
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## SavedVariables: BookOfKnowledgeDB
+## AddonCompartmentFunc: BookOfKnowledge_Toggle
+
+libs\LibStub.lua
+libs\CallbackHandler-1.0.lua
+libs\LibDataBroker-1.1.lua
+libs\LibDBIcon-1.0.lua
+BookOfKnowledge.lua

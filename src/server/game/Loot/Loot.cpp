@@ -16,6 +16,7 @@
  */
 
 #include "Loot.h"
+#include "Config.h"
 #include "Creature.h"
 #include "DB2Stores.h"
 #include "DatabaseEnv.h"
@@ -1026,6 +1027,10 @@ void Loot::generateMoneyLoot(uint32 minAmount, uint32 maxAmount)
     }
 }
 
+// Metro (mod-book-of-knowledge): set by the module at server start, null without it. Called whenever a loot was filled, before the
+// looters get their access, so the module can add a resistance item to a corpse or a skinned creature.
+TC_GAME_API void (*MetroLootFilled)(Loot& loot, Player* lootOwner) = nullptr;
+
 // Calls processor of corresponding LootTemplate (which handles everything including references)
 bool Loot::FillLoot(uint32 lootId, LootStore const& store, Player* lootOwner, bool personal, bool noEmptyError, uint16 lootMode /*= LOOT_MODE_DEFAULT*/, ItemContext context /*= ItemContext::NONE*/)
 {
@@ -1056,6 +1061,9 @@ bool Loot::FillLoot(uint32 lootId, LootStore const& store, Player* lootOwner, bo
     tab->Process(*this, store.IsRatesAllowed(), lootMode, 0);    // Processing is done there, callback via Loot::AddItem()
 
     SetClassicScarceMaterialChanceMod(1.0f);
+
+    if (MetroLootFilled)
+        MetroLootFilled(*this, lootOwner);
 
     // Setting access rights for group loot case
     Group const* group = lootOwner->GetGroup();
@@ -1113,6 +1121,9 @@ void Loot::FillLooterAccessWithoutItems(Player* lootOwner, bool personal)
     if (!lootOwner)
         return;
 
+    if (MetroLootFilled)
+        MetroLootFilled(*this, lootOwner);
+
     Group const* group = lootOwner->GetGroup();
     if (!personal && group)
     {
@@ -1131,8 +1142,34 @@ void Loot::FillLooterAccessWithoutItems(Player* lootOwner, bool personal)
 }
 
 // Inserts the item into the loot (called by LootTemplate processors)
+namespace
+{
+// Metro (mod-book-of-knowledge): the 24 stat and armor scrolls. Each one gives permanent points now, so they drop less often.
+bool IsMetroBookScroll(uint32 itemId)
+{
+    switch (itemId)
+    {
+        case 954: case 2289: case 4426: case 10310:     // Scroll of Strength I-IV
+        case 3012: case 1477: case 4425: case 10309:    // Scroll of Agility I-IV
+        case 1180: case 1711: case 4422: case 10307:    // Scroll of Stamina I-IV
+        case 955: case 2290: case 4419: case 10308:     // Scroll of Intellect I-IV
+        case 1181: case 1712: case 4424: case 10306:    // Scroll of Spirit I-IV
+        case 3013: case 1478: case 4421: case 10305:    // Scroll of Protection I-IV
+            return true;
+        default:
+            return false;
+    }
+}
+}
+
 void Loot::AddItem(LootStoreItem const& item)
 {
+    // Metro (mod-book-of-knowledge): every scroll that would have dropped, from any source (creatures, chests, containers, world drop
+    // lists), is kept only this % of the time. Done here because this is the one place all loot goes through. 33.33 = 2/3 fewer.
+    if (item.type == LootStoreItem::Type::Item && IsMetroBookScroll(item.itemid)
+        && !roll_chance(sConfigMgr->GetFloatDefault("BookOfKnowledge.ScrollDropPercent", 33.33f, true)))
+        return;
+
     switch (item.type)
     {
         case LootStoreItem::Type::Item:

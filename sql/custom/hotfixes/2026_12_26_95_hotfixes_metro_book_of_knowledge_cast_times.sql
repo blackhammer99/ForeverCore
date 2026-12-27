@@ -1,0 +1,144 @@
+-- Metro: Book of Knowledge, cast times. FOR THE HOTFIXES DATABASE (forever_hotfixes).
+-- Using a scroll or resistance item takes 5 sec (spells 80899-80903, 1422003 and 1422004-1422008; SpellCastTimes row 6).
+-- New spells the server casts on you when you click in the book window (you never learn them):
+--   1422009-1422013  Attuning to Fire, Frost, Nature, Shadow, Arcane   10 sec (SpellCastTimes row 7)
+--   1422014          Book of Knowledge (every Add button)               5 sec
+-- All of them stop when you move or enter combat. No animation. Scripts: src/modules/mod-book-of-knowledge.
+-- IDs: spells 1422009-1422014, row IDs 994205-994210 in the spell tables, hotfix_data 910049210-910049279. Safe to run again.
+
+UPDATE `spell_misc` SET `CastingTimeIndex` = 6 WHERE `ID` BETWEEN 994001 AND 994006 AND `SpellID` IN (80899,80900,80901,80902,80903,1422003);
+UPDATE `spell_misc` SET `CastingTimeIndex` = 6 WHERE `ID` BETWEEN 994200 AND 994204 AND `SpellID` BETWEEN 1422004 AND 1422008;
+
+DELETE FROM `spell_name` WHERE `ID` BETWEEN 1422009 AND 1422014;
+INSERT INTO `spell_name` (`ID`,`Name`,`VerifiedBuild`) VALUES
+(1422009,'Attuning to Fire',0),
+(1422010,'Attuning to Frost',0),
+(1422011,'Attuning to Nature',0),
+(1422012,'Attuning to Shadow',0),
+(1422013,'Attuning to Arcane',0),
+(1422014,'Book of Knowledge',0);
+
+DELETE FROM `spell_misc` WHERE `ID` BETWEEN 994205 AND 994210;
+INSERT INTO `spell_misc` (`ID`,`Attributes1`,`Attributes2`,`Attributes3`,`Attributes4`,`Attributes5`,`Attributes6`,`Attributes7`,`Attributes8`,`Attributes9`,`Attributes10`,`Attributes11`,`Attributes12`,`Attributes13`,`Attributes14`,`Attributes15`,`Attributes16`,`Attributes17`,`DifficultyID`,`CastingTimeIndex`,`DurationIndex`,`PvPDurationIndex`,`RangeIndex`,`SchoolMask`,`Speed`,`LaunchDelay`,`MinDuration`,`SpellIconFileDataID`,`ActiveIconFileDataID`,`ContentTuningID`,`ShowFutureSpellPlayerConditionID`,`SpellVisualScript`,`ActiveSpellVisualScript`,`SpellID`,`VerifiedBuild`) VALUES
+(994205,0,0,256,256,0,0,0,0,0,0,0,0,0,0,0,8192,0,0,7,0,0,1,4,0.0,0.0,0,132847,0,0,0,0,0,1422009,0),
+(994206,0,0,256,256,0,0,0,0,0,0,0,0,0,0,0,8192,0,0,7,0,0,1,16,0.0,0.0,0,132852,0,0,0,0,0,1422010,0),
+(994207,0,0,256,256,0,0,0,0,0,0,0,0,0,0,0,8192,0,0,7,0,0,1,8,0.0,0.0,0,132848,0,0,0,0,0,1422011,0),
+(994208,0,0,256,256,0,0,0,0,0,0,0,0,0,0,0,8192,0,0,7,0,0,1,32,0.0,0.0,0,132851,0,0,0,0,0,1422012,0),
+(994209,0,0,256,256,0,0,0,0,0,0,0,0,0,0,0,8192,0,0,7,0,0,1,64,0.0,0.0,0,132849,0,0,0,0,0,1422013,0),
+(994210,0,0,256,256,0,0,0,0,0,0,0,0,0,0,0,8192,0,0,6,0,0,1,1,0.0,0.0,0,133741,0,0,0,0,0,1422014,0);
+
+DELETE FROM `spell_effect` WHERE `ID` BETWEEN 994205 AND 994210;
+INSERT INTO `spell_effect` (`ID`,`EffectAura`,`DifficultyID`,`EffectIndex`,`Effect`,`EffectAmplitude`,`EffectAttributes`,`EffectAuraPeriod`,`EffectBonusCoefficient`,`EffectChainAmplitude`,`EffectChainTargets`,`EffectItemType`,`EffectMechanic`,`EffectPointsPerResource`,`EffectPosFacing`,`EffectRealPointsPerLevel`,`EffectTriggerSpell`,`BonusCoefficientFromAP`,`PvpMultiplier`,`Coefficient`,`Variance`,`ResourceCoefficient`,`GroupSizeBasePointsCoefficient`,`EffectBasePoints`,`ScalingClass`,`TargetNodeGraph`,`EffectMiscValue1`,`EffectMiscValue2`,`EffectRadiusIndex1`,`EffectRadiusIndex2`,`EffectSpellClassMask1`,`EffectSpellClassMask2`,`EffectSpellClassMask3`,`EffectSpellClassMask4`,`ImplicitTarget1`,`ImplicitTarget2`,`SpellID`,`VerifiedBuild`) VALUES
+(994205,0,0,0,3,0.0,0,0,0.0,1.0,0,0,0,0.0,0.0,0.0,0,0.0,1.0,0.0,0.0,0.0,1.0,0.0,0,0,0,0,0,0,0,0,0,0,1,0,1422009,0),
+(994206,0,0,0,3,0.0,0,0,0.0,1.0,0,0,0,0.0,0.0,0.0,0,0.0,1.0,0.0,0.0,0.0,1.0,0.0,0,0,0,0,0,0,0,0,0,0,1,0,1422010,0),
+(994207,0,0,0,3,0.0,0,0,0.0,1.0,0,0,0,0.0,0.0,0.0,0,0.0,1.0,0.0,0.0,0.0,1.0,0.0,0,0,0,0,0,0,0,0,0,0,1,0,1422011,0),
+(994208,0,0,0,3,0.0,0,0,0.0,1.0,0,0,0,0.0,0.0,0.0,0,0.0,1.0,0.0,0.0,0.0,1.0,0.0,0,0,0,0,0,0,0,0,0,0,1,0,1422012,0),
+(994209,0,0,0,3,0.0,0,0,0.0,1.0,0,0,0,0.0,0.0,0.0,0,0.0,1.0,0.0,0.0,0.0,1.0,0.0,0,0,0,0,0,0,0,0,0,0,1,0,1422013,0),
+(994210,0,0,0,3,0.0,0,0,0.0,1.0,0,0,0,0.0,0.0,0.0,0,0.0,1.0,0.0,0.0,0.0,1.0,0.0,0,0,0,0,0,0,0,0,0,0,1,0,1422014,0);
+
+DELETE FROM `spell_cooldowns` WHERE `ID` BETWEEN 994205 AND 994210;
+INSERT INTO `spell_cooldowns` (`ID`,`DifficultyID`,`CategoryRecoveryTime`,`RecoveryTime`,`StartRecoveryTime`,`AuraSpellID`,`SpellID`,`VerifiedBuild`) VALUES
+(994205,0,0,0,1500,0,1422009,0),
+(994206,0,0,0,1500,0,1422010,0),
+(994207,0,0,0,1500,0,1422011,0),
+(994208,0,0,0,1500,0,1422012,0),
+(994209,0,0,0,1500,0,1422013,0),
+(994210,0,0,0,1500,0,1422014,0);
+
+DELETE FROM `spell_interrupts` WHERE `ID` BETWEEN 994205 AND 994210;
+INSERT INTO `spell_interrupts` (`ID`,`DifficultyID`,`InterruptFlags`,`AuraInterruptFlags1`,`AuraInterruptFlags2`,`ChannelInterruptFlags1`,`ChannelInterruptFlags2`,`SpellID`,`VerifiedBuild`) VALUES
+(994205,0,15,0,0,0,0,1422009,0),
+(994206,0,15,0,0,0,0,1422010,0),
+(994207,0,15,0,0,0,0,1422011,0),
+(994208,0,15,0,0,0,0,1422012,0),
+(994209,0,15,0,0,0,0,1422013,0),
+(994210,0,15,0,0,0,0,1422014,0);
+
+DELETE FROM `spell_x_spell_visual` WHERE `ID` BETWEEN 994205 AND 994210;
+INSERT INTO `spell_x_spell_visual` (`ID`,`DifficultyID`,`SpellVisualID`,`Probability`,`Flags`,`Priority`,`SpellIconFileID`,`ActiveIconFileID`,`ViewerUnitConditionID`,`ViewerPlayerConditionID`,`CasterUnitConditionID`,`CasterPlayerConditionID`,`SpellID`,`VerifiedBuild`) VALUES
+(994205,0,0,1.0,0,1,0,0,0,0,0,0,1422009,0),
+(994206,0,0,1.0,0,1,0,0,0,0,0,0,1422010,0),
+(994207,0,0,1.0,0,1,0,0,0,0,0,0,1422011,0),
+(994208,0,0,1.0,0,1,0,0,0,0,0,0,1422012,0),
+(994209,0,0,1.0,0,1,0,0,0,0,0,0,1422013,0),
+(994210,0,0,1.0,0,1,0,0,0,0,0,0,1422014,0);
+
+DELETE FROM `spell_categories` WHERE `ID` BETWEEN 994205 AND 994210;
+INSERT INTO `spell_categories` (`ID`,`DifficultyID`,`Category`,`DefenseType`,`DiminishType`,`DispelType`,`Mechanic`,`PreventionType`,`StartRecoveryCategory`,`ChargeCategory`,`SpellID`,`VerifiedBuild`) VALUES
+(994205,0,0,1,0,0,0,1,133,0,1422009,0),
+(994206,0,0,1,0,0,0,1,133,0,1422010,0),
+(994207,0,0,1,0,0,0,1,133,0,1422011,0),
+(994208,0,0,1,0,0,0,1,133,0,1422012,0),
+(994209,0,0,1,0,0,0,1,133,0,1422013,0),
+(994210,0,0,1,0,0,0,1,133,0,1422014,0);
+
+DELETE FROM `hotfix_blob` WHERE `TableHash` = 3776013982 AND `RecordId` BETWEEN 1422009 AND 1422014 AND `locale` = 'enUS';
+INSERT INTO `hotfix_blob` (`TableHash`,`RecordId`,`locale`,`Blob`,`VerifiedBuild`) VALUES
+(3776013982,1422009,'enUS',CONCAT('',CHAR(0),'Attunes your Book of Knowledge to Fire.',CHAR(0),'',CHAR(0)),0),
+(3776013982,1422010,'enUS',CONCAT('',CHAR(0),'Attunes your Book of Knowledge to Frost.',CHAR(0),'',CHAR(0)),0),
+(3776013982,1422011,'enUS',CONCAT('',CHAR(0),'Attunes your Book of Knowledge to Nature.',CHAR(0),'',CHAR(0)),0),
+(3776013982,1422012,'enUS',CONCAT('',CHAR(0),'Attunes your Book of Knowledge to Shadow.',CHAR(0),'',CHAR(0)),0),
+(3776013982,1422013,'enUS',CONCAT('',CHAR(0),'Attunes your Book of Knowledge to Arcane.',CHAR(0),'',CHAR(0)),0),
+(3776013982,1422014,'enUS',CONCAT('',CHAR(0),'Adds scrolls and resistance items to your Book of Knowledge.',CHAR(0),'',CHAR(0)),0);
+
+DELETE FROM `hotfix_data` WHERE `Id` BETWEEN 910049210 AND 910049279;
+INSERT INTO `hotfix_data` (`Id`,`UniqueId`,`TableHash`,`RecordId`,`Status`,`VerifiedBuild`) VALUES
+(910049210,910049210,3322146344,994001,1,0),
+(910049211,910049211,3322146344,994002,1,0),
+(910049212,910049212,3322146344,994003,1,0),
+(910049213,910049213,3322146344,994004,1,0),
+(910049214,910049214,3322146344,994005,1,0),
+(910049215,910049215,3322146344,994006,1,0),
+(910049216,910049216,3322146344,994200,1,0),
+(910049217,910049217,3322146344,994201,1,0),
+(910049218,910049218,3322146344,994202,1,0),
+(910049219,910049219,3322146344,994203,1,0),
+(910049220,910049220,3322146344,994204,1,0),
+(910049221,910049221,1187407512,1422009,1,0),
+(910049222,910049222,3776013982,1422009,1,0),
+(910049223,910049223,3322146344,994205,1,0),
+(910049224,910049224,4030871717,994205,1,0),
+(910049225,910049225,4193483863,994205,1,0),
+(910049226,910049226,1720692227,994205,1,0),
+(910049227,910049227,666345498,994205,1,0),
+(910049228,910049228,3689412649,994205,1,0),
+(910049229,910049229,1187407512,1422010,1,0),
+(910049230,910049230,3776013982,1422010,1,0),
+(910049231,910049231,3322146344,994206,1,0),
+(910049232,910049232,4030871717,994206,1,0),
+(910049233,910049233,4193483863,994206,1,0),
+(910049234,910049234,1720692227,994206,1,0),
+(910049235,910049235,666345498,994206,1,0),
+(910049236,910049236,3689412649,994206,1,0),
+(910049237,910049237,1187407512,1422011,1,0),
+(910049238,910049238,3776013982,1422011,1,0),
+(910049239,910049239,3322146344,994207,1,0),
+(910049240,910049240,4030871717,994207,1,0),
+(910049241,910049241,4193483863,994207,1,0),
+(910049242,910049242,1720692227,994207,1,0),
+(910049243,910049243,666345498,994207,1,0),
+(910049244,910049244,3689412649,994207,1,0),
+(910049245,910049245,1187407512,1422012,1,0),
+(910049246,910049246,3776013982,1422012,1,0),
+(910049247,910049247,3322146344,994208,1,0),
+(910049248,910049248,4030871717,994208,1,0),
+(910049249,910049249,4193483863,994208,1,0),
+(910049250,910049250,1720692227,994208,1,0),
+(910049251,910049251,666345498,994208,1,0),
+(910049252,910049252,3689412649,994208,1,0),
+(910049253,910049253,1187407512,1422013,1,0),
+(910049254,910049254,3776013982,1422013,1,0),
+(910049255,910049255,3322146344,994209,1,0),
+(910049256,910049256,4030871717,994209,1,0),
+(910049257,910049257,4193483863,994209,1,0),
+(910049258,910049258,1720692227,994209,1,0),
+(910049259,910049259,666345498,994209,1,0),
+(910049260,910049260,3689412649,994209,1,0),
+(910049261,910049261,1187407512,1422014,1,0),
+(910049262,910049262,3776013982,1422014,1,0),
+(910049263,910049263,3322146344,994210,1,0),
+(910049264,910049264,4030871717,994210,1,0),
+(910049265,910049265,4193483863,994210,1,0),
+(910049266,910049266,1720692227,994210,1,0),
+(910049267,910049267,666345498,994210,1,0),
+(910049268,910049268,3689412649,994210,1,0);
