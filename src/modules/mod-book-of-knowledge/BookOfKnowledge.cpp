@@ -17,16 +17,20 @@
  *   server start. One roll per kill or skinning; then one of the creature's items is picked by weight. A boss can have an item
  *   and a chance of its own there. The roll is made when the corpse or skinning loot is filled (hook in Loot.cpp).
  *
- * Class (Warlock so far):
- * - Grimoires (metro_book_class_page) each add 2% to one spell, demon or effect of the class. Only empowered spells count. Slots:
+ * Class (Warlock and Shaman so far):
+ * - Grimoires (metro_book_class_page; Shamans have Tablets, metro_book_class holds the word) each add 2% to one spell, demon or effect of the class. Only empowered spells count. Slots:
  *   1, a 2nd at level 40, a 3rd at 60, then 1 more for every 15 paragon levels (mod-paragon).
  * - The bonus is a hidden passive aura per spell, on the character or on the demon. SyncAuras checks once a second, between map
  *   updates, that exactly the right auras are there with the right amount; so logins, demons and slot changes need no code.
  * - Drops: any creature of a dungeon or raid that is not gray to the looter, only for the looter's own class and only for spells
  *   the character knows. Bosses: metro_book_dungeon_boss, plus what the server itself knows as a boss.
+ * - Items that teach a spell (metro_book_spellbook, like Tablet of Flame Shock VI): when the looter already knows the spell, the drop
+ *   becomes the empowered item for it. A spare copy in the bags is added to the book like one.
+ * - Where a spell shares its class mask with others (Searing Totem, Mana Tide Totem), the aura is a dummy and spell_metro_book_exact_*
+ *   raise the spells listed in metro_book_class_spell.
  * - A Grimoire in the book can be given up. 3 given up ones are turned into 1 for a spell of the player's choice.
  *
- * Sets (Warlock so far):
+ * Sets (Warlock and Shaman so far):
  * - Pieces of item sets (metro_book_set, metro_book_set_piece, metro_book_set_bonus) are destroyed, one at a time, to write them
  *   into the book. Each set gives its own bonuses at its own piece counts, for good. A piece that is worn is never taken.
  * - The bonuses are the client's own set bonus spells, cast on the character the way Item.cpp does it for a worn set. The same
@@ -49,11 +53,12 @@
  *   .bok give <item>            -> gives up one Grimoire of that spell
  *   .bok write <item>           -> 5 sec cast, turns 3 given up Grimoires into 1 of that spell
  *   with every STATE            -> [BOK]1:SPELLS:<slots>:<next slot>:<given up>:<item>,<points>,<0/1 empowered>:...
- *   with every sync             -> [BOK]1:CLASS:<class id>, then [BOK]1:GRIMOIRE:<item>:<spell>:<percent>:<name>:<text> per Grimoire
+ *   with every sync             -> [BOK]1:CLASS:<class id>:<Grimoire>:<Grimoires>, then [BOK]1:GRIMOIRE:<item>:<spell>:<percent>:<name>:<text> per Grimoire
  *   .bok piece <item>           -> 10 sec cast (1422017), destroys that set piece from the bags and writes it into the book
  *   .bok sync sets              -> sync, and before it the sets: [BOK]1:SET:<set>:<name>:<source>,
  *                                  [BOK]1:PIECE:<set>:<slot>:<name>:<item>:<item>..., [BOK]1:BONUS:<set>:<pieces>:<spell>:<text>
  *   with every STATE            -> [BOK]1:SETS:<set>,<bits of the slots in the book>:...   (only sets with a piece)
+ *                                  and [BOK]1:SPELLBOOK:<Grimoire's item>:<item> per teaching item that counts as one now
  *   errors                      -> [BOK]1:ERROR:<text>
  *   add, all and attune first answer [BOK]1:CAST:<seconds>: the server casts a spell on the player (1422014 for adding, 5 sec;
  *   1422009-1422013 for attuning, 10 sec) and does the work when the cast is finished. Moving or combat stops it.
@@ -81,6 +86,8 @@
  *       sql/custom/{world,hotfixes}/2026_12_26_96_..._book_of_knowledge_warlock.sql (Grimoires, bosses, spells 1422015-1422071)
  *       sql/custom/{world,hotfixes}/2026_12_26_98_..._book_of_knowledge_warlock_talents.sql (Conflagrate, Incinerate)
  *       sql/custom/{world,hotfixes}/2026_12_26_99_..._book_of_knowledge_sets.sql (sets, spell 1422017)
+ *       sql/custom/{world,hotfixes}/2026_12_27_00_..._book_of_knowledge_shaman.sql (Tablets, spells 1422080-1422137, teaching items)
+ *       sql/custom/world/2026_12_27_01_world_metro_book_of_knowledge_shaman_sets.sql (sets)
  *       sql/custom/world/2026_12_26_93_world_metro_book_of_knowledge_nature_rate.sql (chance multiplier per creature)
  */
 
@@ -233,6 +240,17 @@ namespace
 
     std::vector<ClassPage> ClassPages;                  // in the order of the book, only read after server start
     std::unordered_set<uint32> DungeonBosses;
+
+    // metro_book_spellbook: an item that teaches a spell and the page it counts for once the spell is known
+    struct SpellBook
+    {
+        uint32 Spell = 0;
+        uint32 Page = 0;
+    };
+
+    std::map<uint32, SpellBook> SpellBooks;             // by item
+    std::unordered_map<uint32, uint32> ExactSpells;     // metro_book_class_spell: spell -> page's item
+    std::map<uint8, std::pair<std::string, std::string>> ClassWords;    // metro_book_class: "Grimoire", "Grimoires"
     float GrimoireTrashChance = 0.05f;
     float GrimoireBossChance = 3.0f;
 
@@ -355,6 +373,32 @@ namespace
     {
         ClassPage const* page = FindClassPage(itemId);
         return page && page->Class == player->GetClass() ? page : nullptr;
+    }
+
+    std::pair<std::string, std::string> GetClassWords(Player const* player)
+    {
+        auto itr = ClassWords.find(player->GetClass());
+        return itr != ClassWords.end() ? itr->second : std::pair<std::string, std::string>("Grimoire", "Grimoires");
+    }
+
+    // The page a teaching item counts for, when the player already knows its spell.
+    ClassPage const* FindSpellBookPage(Player const* player, uint32 itemId)
+    {
+        auto itr = SpellBooks.find(itemId);
+        return itr != SpellBooks.end() && player->HasSpell(itr->second.Spell) ? FindClassPage(player, itr->second.Page) : nullptr;
+    }
+
+    // The bonus of an empowered page on a spell of the player, his pet or his totem, as a factor.
+    float GetExactFactor(WorldObject const* caster, uint32 spellId)
+    {
+        Player const* player = caster ? caster->GetSpellModOwner() : nullptr;
+        auto itr = ExactSpells.find(spellId);
+        if (!player || itr == ExactSpells.end())
+            return 1.0f;
+
+        ClassPage const* page = FindClassPage(player, itr->second);
+        AuraEffect const* effect = page ? player->GetAuraEffect(page->Aura, EFFECT_0) : nullptr;
+        return effect ? 1.0f + float(effect->GetAmount()) / 100.0f : 1.0f;
     }
 
     uint32 GetParagonLevel(Player const* player)
@@ -499,11 +543,16 @@ namespace
             ChatHandler(player->GetSession()).SendSysMessage(line);
         }
 
-        ChatHandler(player->GetSession()).SendSysMessage("[BOK]1:CLASS:" + std::to_string(uint32(player->GetClass())));
+        auto const words = GetClassWords(player);
+        ChatHandler(player->GetSession()).SendSysMessage("[BOK]1:CLASS:" + std::to_string(uint32(player->GetClass())) + ":" + words.first + ":" + words.second);
         for (ClassPage const& page : ClassPages)
             if (page.Class == player->GetClass())
                 ChatHandler(player->GetSession()).SendSysMessage("[BOK]1:GRIMOIRE:" + std::to_string(page.Item) + ":" + std::to_string(page.Spell)
                     + ":" + std::to_string(uint32(std::lround(page.Percent))) + ":" + page.Name + ":" + page.Text);
+
+        for (auto const& [itemId, book] : SpellBooks)
+            if (FindSpellBookPage(player, itemId))
+                ChatHandler(player->GetSession()).SendSysMessage("[BOK]1:SPELLBOOK:" + std::to_string(book.Page) + ":" + std::to_string(itemId));
     }
 
     void SendError(Player* player, std::string const& text)
@@ -709,6 +758,10 @@ namespace
     // Same rule as using the scroll from the bags (required level).
     bool CanUseScroll(Player* player, uint32 itemId)
     {
+        // an item whose spell is already known can't be "used" any more, but it counts for the book
+        if (FindSpellBookPage(player, itemId))
+            return true;
+
         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
         return proto && player->CanUseItem(proto) == EQUIP_ERR_OK;
     }
@@ -772,6 +825,8 @@ namespace
         Optional<uint32> index = FindStatByItem(itemId);
         BookPage const* page = FindPage(itemId);
         ClassPage const* classPage = FindClassPage(player, itemId);
+        if (!classPage)
+            classPage = FindSpellBookPage(player, itemId);
         if (!index && !page && !classPage)
         {
             SendError(player, "That item can't be added to the book.");
@@ -801,7 +856,7 @@ namespace
         if (classPage)
         {
             if (uint32 const taken = TakeScrolls(player, itemId))
-                AddGrimoires(player, { { itemId, taken } });
+                AddGrimoires(player, { { classPage->Item, taken } });
             else
                 SendError(player, "You have none of those in your bags.");
             return;
@@ -856,6 +911,11 @@ namespace
                 if (uint32 const taken = TakeScrolls(player, page.Item))
                     grimoires[page.Item] = taken;
 
+        for (auto const& [itemId, book] : SpellBooks)
+            if (FindSpellBookPage(player, itemId))
+                if (uint32 const taken = TakeScrolls(player, itemId))
+                    grimoires[book.Page] += taken;
+
         if (!any && !anyElement && grimoires.empty())
         {
             SendError(player, "You have nothing you can add.");
@@ -894,7 +954,7 @@ namespace
 
             auto entry = itr->second.Grimoires.find(itemId);
             if (entry == itr->second.Grimoires.end() || (empowered && !entry->second.Points))
-                error = "You have no Grimoires for that spell yet.";
+                error = "You have nothing in your book for that spell yet.";
             else if (empowered && !entry->second.Empowered && CountEmpowered(itr->second) >= slots)
                 error = "All your slots are taken. Free one first.";
             else
@@ -948,13 +1008,13 @@ namespace
 
         if (!done)
         {
-            SendError(player, "You have no Grimoires for that spell yet.");
+            SendError(player, "You have nothing in your book for that spell yet.");
             return;
         }
 
         SaveBook(player, book);
-        ChatHandler(player->GetSession()).PSendSysMessage("|cffffd100Book of Knowledge:|r you gave up a Grimoire of %s. %u of %u for a new one.",
-            page->Name.c_str(), book.GivenUp, GRIMOIRES_PER_WRITE);
+        ChatHandler(player->GetSession()).PSendSysMessage("|cffffd100Book of Knowledge:|r you gave up a %s of %s. %u of %u for a new one.",
+            GetClassWords(player).first.c_str(), page->Name.c_str(), book.GivenUp, GRIMOIRES_PER_WRITE);
         SendState(player);
     }
 
@@ -978,7 +1038,7 @@ namespace
         if (done)
             AddGrimoires(player, { { itemId, 1 } });    // saves the given up ones too
         else
-            SendError(player, "You need 3 given up Grimoires.");
+            SendError(player, "You need 3 given up " + GetClassWords(player).second + ".");
     }
 
     // One copy of the item in the bags (never a worn one), without an enchantment if there is a choice.
@@ -1096,7 +1156,7 @@ namespace
         ClassEntry const entry = book->Grimoires[itemId];
         if (!entry.Points)
         {
-            SendError(player, "You have no Grimoires for that spell yet.");
+            SendError(player, "You have nothing in your book for that spell yet.");
             return;
         }
 
@@ -1126,7 +1186,7 @@ namespace
 
         if (book->GivenUp < GRIMOIRES_PER_WRITE)
         {
-            SendError(player, "You need 3 given up Grimoires.");
+            SendError(player, "You need 3 given up " + GetClassWords(player).second + ".");
             return;
         }
 
@@ -1150,7 +1210,7 @@ namespace
     // .bok add <item id> and .bok all (item 0): the checks that can be made before the cast
     void RequestAdd(Player* player, uint32 itemId)
     {
-        if (itemId && !FindStatByItem(itemId) && !FindPage(itemId) && !FindClassPage(player, itemId))
+        if (itemId && !FindStatByItem(itemId) && !FindPage(itemId) && !FindClassPage(player, itemId) && !FindSpellBookPage(player, itemId))
         {
             SendError(player, "That item can't be added to the book.");
             return;
@@ -1181,6 +1241,9 @@ namespace
 
             for (ClassPage const& classPage : ClassPages)
                 found = found || (classPage.Class == player->GetClass() && player->GetItemCount(classPage.Item) > 0 && CanUseScroll(player, classPage.Item));
+
+            for (auto const& [bookItem, book] : SpellBooks)
+                found = found || (player->GetItemCount(bookItem) > 0 && FindSpellBookPage(player, bookItem));
         }
 
         if (!found)
@@ -1313,11 +1376,49 @@ namespace
             while (result->NextRow());
         }
 
+        ClassWords.clear();
+        if (QueryResult result = WorldDatabase.Query("SELECT `class`, `singular`, `plural` FROM `metro_book_class`"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                ClassWords[fields[0].GetUInt8()] = { fields[1].GetString(), fields[2].GetString() };
+            } while (result->NextRow());
+        }
+
+        SpellBooks.clear();
+        if (QueryResult result = WorldDatabase.Query("SELECT `item`, `spell`, `page` FROM `metro_book_spellbook`"))
+        {
+            do
+            {
+                Field* fields = result->Fetch();
+                uint32 const itemId = fields[0].GetUInt32();
+                SpellBook book;
+                book.Spell = fields[1].GetUInt32();
+                book.Page = fields[2].GetUInt32();
+                if (!sObjectMgr->GetItemTemplate(itemId) || !sSpellMgr->GetSpellInfo(book.Spell, DIFFICULTY_NONE) || !FindClassPage(book.Page))
+                {
+                    TC_LOG_ERROR("sql.sql", "[BookOfKnowledge] metro_book_spellbook: item {}, its spell {} or its page {} does not exist, skipped.", itemId, book.Spell, book.Page);
+                    continue;
+                }
+
+                SpellBooks[itemId] = book;
+            } while (result->NextRow());
+        }
+
+        ExactSpells.clear();
+        if (QueryResult result = WorldDatabase.Query("SELECT `spell`, `item` FROM `metro_book_class_spell`"))
+        {
+            do
+                ExactSpells[result->Fetch()[0].GetUInt32()] = result->Fetch()[1].GetUInt32();
+            while (result->NextRow());
+        }
+
         GrimoireTrashChance = sConfigMgr->GetFloatDefault("BookOfKnowledge.GrimoireChance.Trash", 0.05f, true);
         GrimoireBossChance = sConfigMgr->GetFloatDefault("BookOfKnowledge.GrimoireChance.Boss", 3.0f, true);
 
-        TC_LOG_INFO("server.loading", "[BookOfKnowledge] Class: {} Grimoires, {} dungeon bosses. Chances {}% and {}%.",
-            ClassPages.size(), DungeonBosses.size(), GrimoireTrashChance, GrimoireBossChance);
+        TC_LOG_INFO("server.loading", "[BookOfKnowledge] Class: {} Grimoires and Tablets, {} teaching items, {} dungeon bosses. Chances {}% and {}%.",
+            ClassPages.size(), SpellBooks.size(), DungeonBosses.size(), GrimoireTrashChance, GrimoireBossChance);
     }
 
     void LoadSets()
@@ -1539,9 +1640,30 @@ namespace
         }
     }
 
+    // A teaching item (Tablet of Flame Shock VI) for a spell the looter already knows becomes the empowered item for that spell.
+    void ReplaceKnownSpellBooks(Loot& loot, Player const* lootOwner)
+    {
+        for (LootItem& lootItem : loot.items)
+        {
+            if (lootItem.type != LootItemType::Item)
+                continue;
+
+            ClassPage const* page = FindSpellBookPage(lootOwner, lootItem.itemid);
+            if (!page)
+                continue;
+
+            TC_LOG_INFO("scripts", "[BookOfKnowledge] {} already knows the spell of item {}: it drops as the empowered item for {}.", lootOwner->GetName(), lootItem.itemid, page->Name);
+            lootItem.itemid = page->Item;
+            lootItem.randomBonusListId = 0;
+            lootItem.BonusListIDs.clear();
+        }
+    }
+
     // Called by Loot.cpp while a loot is filled, before the looters get their access. Runs on several map threads at once.
     void OnLootFilled(Loot& loot, Player* lootOwner)
     {
+        ReplaceKnownSpellBooks(loot, lootOwner);
+
         bool const skinning = loot.loot_type == LOOT_SKINNING;
         if ((!skinning && loot.loot_type != LOOT_CORPSE) || !loot.GetOwnerGUID().IsCreatureOrVehicle())
             return;
@@ -1938,7 +2060,7 @@ class spell_metro_book_page : public SpellScript
     }
 };
 
-// 1422020-1422041: a Grimoire used from the bags
+// 1422020-1422043, 1422080-1422107: a Grimoire or Tablet used from the bags
 class spell_metro_book_grimoire : public SpellScript
 {
     // the Grimoire's item, set when the cast starts
@@ -2021,6 +2143,35 @@ class spell_metro_book_leech : public AuraScript
     }
 };
 
+// Spells of metro_book_class_spell that deal damage or heal (Searing Totem's attacks)
+class spell_metro_book_exact_damage : public SpellScript
+{
+    void CalcAmount(SpellEffectInfo const& /*spellEffectInfo*/, Unit* /*victim*/, int32& /*amount*/, int32& /*flatMod*/, float& pctMod)
+    {
+        pctMod *= GetExactFactor(GetCaster(), GetSpellInfo()->Id);
+    }
+
+    void Register() override
+    {
+        CalcDamage += SpellCalcDamageFn(spell_metro_book_exact_damage::CalcAmount);
+        CalcHealing += SpellCalcHealingFn(spell_metro_book_exact_damage::CalcAmount);
+    }
+};
+
+// Auras of metro_book_class_spell (the mana of Mana Tide Totem): their amount
+class spell_metro_book_exact_aura : public AuraScript
+{
+    void CalcAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
+    {
+        amount *= GetExactFactor(GetCaster(), GetSpellInfo()->Id);
+    }
+
+    void Register() override
+    {
+        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_metro_book_exact_aura::CalcAmount, EFFECT_0, SPELL_AURA_ANY);
+    }
+};
+
 // 1422009-1422013 attuning, 1422014 adding from the bags, 1422015 empowering, 1422016 writing, 1422017 a set piece: cast by the server for the book window, does the work when finished
 class spell_metro_book_request : public SpellScript
 {
@@ -2069,6 +2220,8 @@ void AddSC_mod_book_of_knowledge()
     RegisterSpellScript(spell_metro_book_grimoire);
     RegisterSpellScript(spell_metro_book_life_tap);
     RegisterSpellScript(spell_metro_book_leech);
+    RegisterSpellScript(spell_metro_book_exact_damage);
+    RegisterSpellScript(spell_metro_book_exact_aura);
 
-    TC_LOG_INFO("server.loading", "[BookOfKnowledge] Loaded: Attributes, Elements, Class and Sets chapters, spells 80899-80903 and 1422003-1422071.");
+    TC_LOG_INFO("server.loading", "[BookOfKnowledge] Loaded: Attributes, Elements, Class and Sets chapters, spells 80899-80903 and 1422003-1422137.");
 }

@@ -9,7 +9,8 @@
 --   with every STATE    -> [BOK]1:ELEMENTS:attuned (0 none):fire:frost:nature:shadow:arcane
 --   with every sync     -> [BOK]1:PAGES:element:item ID:item ID... one line per element, so new items need no new addon
 --   with every STATE    -> [BOK]1:SPELLS:slots:next slot:given up:item ID,points,1 if empowered:... (several lines when long)
---   with every sync     -> [BOK]1:CLASS:class ID, then one [BOK]1:GRIMOIRE:item ID:spell ID:percent:name:text per Grimoire
+--   with every sync     -> [BOK]1:CLASS:class ID:Grimoire:Grimoires, then one [BOK]1:GRIMOIRE:item ID:spell ID:percent:name:text per Grimoire
+--                          and [BOK]1:SPELLBOOK:item ID of the Grimoire:item ID per item that teaches a known spell; it counts as one
 --   .bok empower <item ID>, .bok write <item ID>  -> casts, like attune
 --   .bok release <item ID>, .bok give <item ID>   -> at once
 --   .bok sync sets      -> sync, and before it [BOK]1:SET, PIECE and BONUS lines: all sets of the class. Asked once per session.
@@ -51,6 +52,7 @@ local ELEMENTS = {
 
 -- the Grimoires of the player's class, all from the server: { item, spell, percent, name, text, points, empowered }
 local GRIMOIRES = {}
+local classWord, classWords = "Grimoire", "Grimoires"      -- what the class calls them; the server says so
 local GRIMOIRES_PER_WRITE = 3
 local GRIMOIRE_ROWS = 24            -- two columns of 12 per page; more Grimoires get more pages
 
@@ -118,7 +120,17 @@ local function AllScrollCount()
 	for _, element in ipairs(ELEMENTS) do
 		for _, itemID in ipairs(element.items) do count = count + ItemCount(itemID) end
 	end
-	for _, grimoire in ipairs(GRIMOIRES) do count = count + ItemCount(grimoire.item) end
+	for _, grimoire in ipairs(GRIMOIRES) do
+		count = count + ItemCount(grimoire.item)
+		for _, itemID in ipairs(grimoire.books or {}) do count = count + ItemCount(itemID) end
+	end
+	return count
+end
+
+-- the empowered items and the spare teaching items for one spell
+local function GrimoireCount(grimoire)
+	local count = ItemCount(grimoire.item)
+	for _, itemID in ipairs(grimoire.books or {}) do count = count + ItemCount(itemID) end
 	return count
 end
 
@@ -265,6 +277,16 @@ local function ReadAnswer(msg)
 		if element then element.items = values end
 	elseif kind == "CLASS" then
 		GRIMOIRES = {}
+		local one, many = rest:match("^%d+:([^:]+):([^:]+)$")
+		if one then classWord, classWords = one, many end
+	elseif kind == "SPELLBOOK" then
+		local page, item = rest:match("^(%d+):(%d+)$")
+		for _, grimoire in ipairs(GRIMOIRES) do
+			if grimoire.item == tonumber(page) then
+				grimoire.books = grimoire.books or {}
+				grimoire.books[#grimoire.books + 1] = tonumber(item)
+			end
+		end
 	elseif kind == "GRIMOIRE" then
 		local item, spell, percent, name, text = rest:match("^(%d+):(%d+):(%d+):([^:]+):(.*)$")
 		if item then
@@ -459,8 +481,8 @@ end
 
 local function CreatePieceRow(page, index)
 	local row = CreateFrame("Frame", nil, page)
-	row:SetSize(PAGE_WIDTH - 86, 20)
-	row:SetPoint("TOPLEFT", page, "TOPLEFT", 44, -124 - (index - 1) * 21)
+	row:SetSize(PAGE_WIDTH - 86, 18)
+	row:SetPoint("TOPLEFT", page, "TOPLEFT", 44, -124 - (index - 1) * 19)
 	row:EnableMouse(true)
 	row:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -470,14 +492,14 @@ local function CreatePieceRow(page, index)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.icon:SetSize(18, 18)
+	row.icon:SetSize(17, 17)
 	row.icon:SetPoint("LEFT", 0, 0)
 	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	row.name = Label(row, 14, INK)
 	row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
 	row.state = Label(row, 13, INK_SOFT, "RIGHT")
 	row.state:SetPoint("RIGHT", -6, 0)
-	row.add = Button(row, 120, 20, function()
+	row.add = Button(row, 120, 18, function()
 		if confirmPiece == row.itemID then
 			confirmPiece = nil
 			Send("piece " .. row.itemID)
@@ -632,9 +654,9 @@ local function CreateWindow()
 
 	-- the Class chapter: 3 unwanted Grimoires become 1 of the player's choice
 	frame.right.tradeTitle = Label(frame.right, 18, INK)
-	frame.right.tradeTitle:SetPoint("TOPLEFT", 44, -290)
+	frame.right.tradeTitle:SetPoint("TOPLEFT", 44, -320)
 	frame.right.tradeText = Label(frame.right, 15, INK_SOFT)
-	frame.right.tradeText:SetPoint("TOPLEFT", 44, -316)
+	frame.right.tradeText:SetPoint("TOPLEFT", 44, -344)
 	frame.right.tradeText:SetWidth(PAGE_WIDTH - 90)
 	frame.giveUp = Button(frame.right, 190, 28, function()
 		local grimoire = GRIMOIRES[selectedGrimoire]
@@ -647,7 +669,7 @@ local function CreateWindow()
 		end
 		Refresh()
 	end)
-	frame.giveUp:SetPoint("TOPLEFT", 42, -384)
+	frame.giveUp:SetPoint("TOPLEFT", 42, -402)
 	frame.write = Button(frame.right, 190, 28, function()
 		local grimoire = GRIMOIRES[selectedGrimoire]
 		if grimoire then Send("write " .. grimoire.item) end
@@ -705,7 +727,7 @@ function Refresh()
 		if not slots then
 			left.text:SetText("")
 		elseif #GRIMOIRES == 0 then
-			left.text:SetText("There are no Grimoires for your class yet.")
+			left.text:SetText("There is nothing for your class here yet.")
 		else
 			left.text:SetText(EmpoweredCount() .. " of " .. slots .. " empowered. Next slot at " .. nextSlot .. ".")
 		end
@@ -761,7 +783,7 @@ function Refresh()
 			row.icon:SetAlpha(alpha)
 			row.name:SetText(grimoire.name)
 			row.name:SetAlpha(alpha)
-			row.value:SetText(grimoire.points > 0 and ("+" .. grimoire.points * grimoire.percent .. "%") or (ItemCount(grimoire.item) > 0 and "in bags") or "")
+			row.value:SetText(grimoire.points > 0 and ("+" .. grimoire.points * grimoire.percent .. "%") or (GrimoireCount(grimoire) > 0 and "in bags") or "")
 			row.value:SetAlpha(alpha)
 			row.mark:SetShown(grimoire.empowered and true or false)
 			row.chosen:SetShown(firstGrimoire + index == selectedGrimoire)
@@ -874,14 +896,17 @@ function Refresh()
 		right.title:SetText(grimoire.name)
 		right.big:SetText("+" .. grimoire.points * grimoire.percent .. "%")
 		right.text:SetText(grimoire.text)
-		right.from:SetText(grimoire.percent .. "% per Grimoire, active only while empowered.")
+		right.from:SetText(grimoire.percent .. "% per " .. classWord .. ", active only while empowered.")
 		window.attune:SetText((grimoire.empowered and "Free this slot") or (grimoire.points > 0 and full and "No free slot") or "Empower")
 		window.attune:SetEnabled(ready and (grimoire.empowered or (grimoire.points > 0 and not full)) or false)
 		right.bagTitle:SetText("In your bags")
 		local count = ItemCount(grimoire.item)
-		if count > 0 then AddBagRow(grimoire.item, "Grimoire of Empowered " .. grimoire.name, count) end
-		right.bagEmpty:SetText(count == 0 and "No Grimoires for this right now." or "")
-		right.tradeText:SetText("Give up 3 Grimoires you don't want, from any pages, to write 1 of your choice. Given up: " .. (givenUp or 0) .. ".")
+		if count > 0 then AddBagRow(grimoire.item, classWord .. " of Empowered " .. grimoire.name, count) end
+		for _, itemID in ipairs(grimoire.books or {}) do
+			if ItemCount(itemID) > 0 then AddBagRow(itemID, ItemName(itemID), ItemCount(itemID)) end
+		end
+		right.bagEmpty:SetText(GrimoireCount(grimoire) == 0 and ("No " .. classWords .. " for this right now.") or "")
+		right.tradeText:SetText("Give up 3 " .. classWords .. " you don't want, from any pages, to write 1 of your choice. Given up: " .. (givenUp or 0) .. ".")
 		window.giveUp:SetText(confirmGiveUp == grimoire.item and "Click again to confirm" or "Give up one of these")
 		window.giveUp:SetEnabled(ready and grimoire.points > 0)
 		window.write:SetText("Write one of these")
@@ -902,7 +927,7 @@ function Refresh()
 			lines[#lines + 1] = bonus.pieces <= count and line or ("|cff7a6040" .. line .. "|r")
 		end
 		right.bonuses:ClearAllPoints()
-		right.bonuses:SetPoint("TOPLEFT", 44, -124 - #set.slots * 21 - 8)
+		right.bonuses:SetPoint("TOPLEFT", 44, -124 - #set.slots * 19 - 6)
 		right.bonuses:SetText(table.concat(lines, "\n"))
 	elseif chapter == 3 or chapter == 4 then
 		right.title:SetText("")
@@ -932,7 +957,7 @@ function Refresh()
 	if chapter == 3 then
 		local sum = 0
 		for _, entry in ipairs(GRIMOIRES) do sum = sum + entry.points end
-		totalText = slots and (sum .. (sum == 1 and " Grimoire" or " Grimoires") .. " collected") or ""
+		totalText = slots and (sum .. (sum == 1 and (" " .. classWord) or (" " .. classWords)) .. " collected") or ""
 	end
 	if chapter == 4 then
 		local sum = 0
