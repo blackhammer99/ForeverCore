@@ -1,0 +1,117 @@
+-- Metro: Book of Knowledge, the WoW Forever versions of the upgraded dungeon sets (tier 0.5). FOR THE WORLD DATABASE (forever_world).
+-- Forever gives every upgraded dungeon piece in versions for each spec (quests 84147-84211, Mokvar in Orgrimmar). All versions of a class
+-- are one set with one list of bonuses (client ItemSet 1673 Soulforge, 1679 The Five Thunders, 1681 Deathmist), so any version of a piece
+-- fills its slot. Paladin and Shaman lacked them; Warlock had the pieces under the classic set 518 with that set's bonuses.
+-- The classic sets (516, 518, 519) are different sets with their own bonuses and stay. Slots already filled in a book stay filled.
+-- Safe to run again.
+
+UPDATE `metro_book_set` SET `name` = 'Soulforge Armor (classic)' WHERE `id` = 516;
+UPDATE `metro_book_set` SET `name` = 'Deathmist Raiment (classic)' WHERE `id` = 518;
+UPDATE `metro_book_set` SET `name` = 'The Five Thunders (classic)' WHERE `id` = 519;
+
+DELETE FROM `metro_book_set` WHERE `id` IN (1673,1679,1681);
+INSERT INTO `metro_book_set` (`id`,`classes`,`sort`,`name`,`source`) VALUES
+(1673,2,10,'Soulforge Armor','Quests that upgrade Lightforge. The versions for every spec count.'),
+(1679,64,10,'The Five Thunders','Quests that upgrade The Elements. The versions for every spec count.'),
+(1681,256,17,'Deathmist Raiment','Quests that upgrade Dreadmist. The versions for every spec count.');
+
+DELETE FROM `metro_book_set_piece` WHERE `set` IN (1673,1679,1681) OR `item` IN (226905,226906,226907,226908,226909,226910,226911,226912,226921,226922,226923,226924,226925,226926,226927,226928,226969,226970,226971,226972,226973,226974,226975,226976,226977,226978,226979,226980,226981,226982,226983,226984,226985,226986,226987,226988,226989,226990,226991,226992,226993,226994,226995,226996,226997,226998,226999,227000,227001,227002,227003,227004,227005,227006,227007,227008,227009,227010,227011,227012,227013,227014,227015,227016,227017,227018,227019,227020,227021,227022,227023,227024,227033,227034,227035,227036,227037,227038,227039,227040);
+INSERT INTO `metro_book_set_piece` (`set`,`slot`,`item`,`sort`,`name`) VALUES
+(1673,0,226976,60,'Head'),
+(1673,0,226981,60,'Head'),
+(1673,0,226989,60,'Head'),
+(1673,0,226997,60,'Head'),
+(1673,1,226969,65,'Shoulders'),
+(1673,1,226979,65,'Shoulders'),
+(1673,1,226987,65,'Shoulders'),
+(1673,1,226995,65,'Shoulders'),
+(1673,2,226973,60,'Chest'),
+(1673,2,226984,60,'Chest'),
+(1673,2,226992,60,'Chest'),
+(1673,2,227000,60,'Chest'),
+(1673,3,226970,65,'Wrists'),
+(1673,3,226977,65,'Wrists'),
+(1673,3,226985,65,'Wrists'),
+(1673,3,226993,65,'Wrists'),
+(1673,4,226975,55,'Hands'),
+(1673,4,226982,55,'Hands'),
+(1673,4,226990,55,'Hands'),
+(1673,4,226998,55,'Hands'),
+(1673,5,226971,65,'Waist'),
+(1673,5,226978,65,'Waist'),
+(1673,5,226986,65,'Waist'),
+(1673,5,226994,65,'Waist'),
+(1673,6,226972,66,'Legs'),
+(1673,6,226980,66,'Legs'),
+(1673,6,226988,66,'Legs'),
+(1673,6,226996,66,'Legs'),
+(1673,7,226974,60,'Feet'),
+(1673,7,226983,60,'Feet'),
+(1673,7,226991,60,'Feet'),
+(1673,7,226999,60,'Feet'),
+(1679,0,227002,60,'Head'),
+(1679,0,227013,60,'Head'),
+(1679,0,227021,60,'Head'),
+(1679,0,227037,60,'Head'),
+(1679,1,227003,65,'Shoulders'),
+(1679,1,227011,65,'Shoulders'),
+(1679,1,227019,65,'Shoulders'),
+(1679,1,227035,65,'Shoulders'),
+(1679,2,227004,60,'Chest'),
+(1679,2,227016,60,'Chest'),
+(1679,2,227024,60,'Chest'),
+(1679,2,227040,60,'Chest'),
+(1679,3,227001,65,'Wrists'),
+(1679,3,227009,65,'Wrists'),
+(1679,3,227017,65,'Wrists'),
+(1679,3,227033,65,'Wrists'),
+(1679,4,227006,55,'Hands'),
+(1679,4,227014,55,'Hands'),
+(1679,4,227022,55,'Hands'),
+(1679,4,227038,55,'Hands'),
+(1679,5,227008,65,'Waist'),
+(1679,5,227010,65,'Waist'),
+(1679,5,227018,65,'Waist'),
+(1679,5,227034,65,'Waist'),
+(1679,6,227005,66,'Legs'),
+(1679,6,227012,66,'Legs'),
+(1679,6,227020,66,'Legs'),
+(1679,6,227036,66,'Legs'),
+(1679,7,227007,60,'Feet'),
+(1679,7,227015,60,'Feet'),
+(1679,7,227023,60,'Feet'),
+(1679,7,227039,60,'Feet'),
+(1681,0,226909,60,'Head'),
+(1681,0,226925,60,'Head'),
+(1681,1,226912,65,'Shoulders'),
+(1681,1,226923,65,'Shoulders'),
+(1681,2,226906,60,'Chest'),
+(1681,2,226928,60,'Chest'),
+(1681,3,226907,65,'Wrists'),
+(1681,3,226921,65,'Wrists'),
+(1681,4,226911,55,'Hands'),
+(1681,4,226926,55,'Hands'),
+(1681,5,226905,65,'Waist'),
+(1681,5,226922,65,'Waist'),
+(1681,6,226910,66,'Legs'),
+(1681,6,226924,66,'Legs'),
+(1681,7,226908,60,'Feet'),
+(1681,7,226927,60,'Feet');
+
+DELETE FROM `metro_book_set_bonus` WHERE `set` IN (1673,1679,1681);
+INSERT INTO `metro_book_set_bonus` (`set`,`pieces`,`spell`,`text`) VALUES
+(1673,2,18679,'+8 to all resistances'),
+(1673,3,18378,'Restores 8 mana every 5 sec'),
+(1673,4,450625,'Attacks and spells have a chance to grant up to 65 spell damage and healing'),
+(1673,5,1302716,'When hit by a harmful spell, a chance to silence the caster'),
+(1673,6,14047,'+23 spell damage and healing'),
+(1679,2,18679,'+8 to all resistances'),
+(1679,3,18378,'Restores 8 mana every 5 sec'),
+(1679,4,450626,'Attacks and spells have a chance to grant up to 65 spell damage and healing'),
+(1679,5,1302718,'When struck in melee, a chance to disarm the attacker'),
+(1679,6,14047,'+23 spell damage and healing'),
+(1681,2,18679,'+8 to all resistances'),
+(1681,3,18378,'Restores 8 mana every 5 sec'),
+(1681,4,450585,'Spells have a chance to heal you for 300'),
+(1681,5,27780,'When struck, a chance to make the attacker flee'),
+(1681,6,14047,'+23 spell damage and healing');

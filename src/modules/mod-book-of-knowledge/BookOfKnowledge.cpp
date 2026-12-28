@@ -17,8 +17,8 @@
  *   server start. One roll per kill or skinning; then one of the creature's items is picked by weight. A boss can have an item
  *   and a chance of its own there. The roll is made when the corpse or skinning loot is filled (hook in Loot.cpp).
  *
- * Class (Warlock and Shaman so far):
- * - Grimoires (metro_book_class_page; Shamans have Tablets, metro_book_class holds the word) each add 2% to one spell, demon or effect of the class. Only empowered spells count. Slots:
+ * Class (Warlock, Shaman and Paladin so far):
+ * - Grimoires (metro_book_class_page; Shamans have Tablets, Paladins Librams, metro_book_class holds the word) each add 2% to one spell, demon or effect of the class. Only empowered spells count. Slots:
  *   1, a 2nd at level 40, a 3rd at 60, then 1 more for every 15 paragon levels (mod-paragon).
  * - The bonus is a hidden passive aura per spell, on the character or on the demon. SyncAuras checks once a second, between map
  *   updates, that exactly the right auras are there with the right amount; so logins, demons and slot changes need no code.
@@ -26,7 +26,7 @@
  *   the character knows. Bosses: metro_book_dungeon_boss, plus what the server itself knows as a boss.
  * - Items that teach a spell (metro_book_spellbook, like Tablet of Flame Shock VI): when the looter already knows the spell, the drop
  *   becomes the empowered item for it. A spare copy in the bags is added to the book like one.
- * - Where a spell shares its class mask with others (Searing Totem, Mana Tide Totem), the aura is a dummy and spell_metro_book_exact_*
+ * - Where a spell shares its class mask with others or has none (Searing Totem, Mana Tide Totem, Avenger's Shield), the aura is a dummy and spell_metro_book_exact_*
  *   raise the spells listed in metro_book_class_spell.
  * - A Grimoire in the book can be given up. 3 given up ones are turned into 1 for a spell of the player's choice.
  *
@@ -2158,7 +2158,21 @@ class spell_metro_book_exact_damage : public SpellScript
     }
 };
 
-// Auras of metro_book_class_spell (the mana of Mana Tide Totem): their amount
+// Spells of metro_book_class_spell that give mana (Seal and Judgement of Wisdom)
+class spell_metro_book_exact_energize : public SpellScript
+{
+    void HandleEnergize(SpellEffIndex /*effIndex*/)
+    {
+        SetEffectValue(std::round(GetEffectValue() * GetExactFactor(GetCaster(), GetSpellInfo()->Id)));
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_metro_book_exact_energize::HandleEnergize, EFFECT_0, SPELL_EFFECT_ENERGIZE);
+    }
+};
+
+// Auras of metro_book_class_spell (the mana of Mana Tide Totem, the Paladin's resistance auras): their amount
 class spell_metro_book_exact_aura : public AuraScript
 {
     void CalcAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
@@ -2221,6 +2235,7 @@ void AddSC_mod_book_of_knowledge()
     RegisterSpellScript(spell_metro_book_life_tap);
     RegisterSpellScript(spell_metro_book_leech);
     RegisterSpellScript(spell_metro_book_exact_damage);
+    RegisterSpellScript(spell_metro_book_exact_energize);
     RegisterSpellScript(spell_metro_book_exact_aura);
 
     TC_LOG_INFO("server.loading", "[BookOfKnowledge] Loaded: Attributes, Elements, Class and Sets chapters, spells 80899-80903 and 1422003-1422137.");

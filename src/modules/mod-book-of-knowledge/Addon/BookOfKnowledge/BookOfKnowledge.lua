@@ -54,7 +54,7 @@ local ELEMENTS = {
 local GRIMOIRES = {}
 local classWord, classWords = "Grimoire", "Grimoires"      -- what the class calls them; the server says so
 local GRIMOIRES_PER_WRITE = 3
-local GRIMOIRE_ROWS = 24            -- two columns of 12 per page; more Grimoires get more pages
+local GRIMOIRE_ROWS = 18            -- two columns of 9 per page; more Grimoires get more pages
 
 -- the sets, all from the server: { id, name, source, slots = { { slot, name, items } }, bonuses = { { pieces, spell, text } }, bits }
 local SETS = {}
@@ -208,6 +208,18 @@ local function Label(parent, size, color, justify)
 	text:SetJustifyH(justify or "LEFT")
 	text:SetSpacing(3)
 	return text
+end
+
+-- writes the text and makes it smaller when it is wider than its place
+local function SetFitText(label, text, size, width)
+	local path = label:GetFont()
+	label:SetText(text)
+	if not path then return end
+	label:SetFont(path, size, "")
+	while size > 10 and label:GetStringWidth() > width do
+		size = size - 1
+		label:SetFont(path, size, "")
+	end
 end
 
 local function Button(parent, width, height, onClick)
@@ -419,8 +431,8 @@ local function CreateGrimoireRow(page, index)
 	local perColumn = GRIMOIRE_ROWS / 2
 	local column = index > perColumn and 1 or 0
 	local row = CreateFrame("Button", nil, page)
-	row:SetSize(212, 26)
-	row:SetPoint("TOPLEFT", page, "TOPLEFT", 40 + column * 218, -113 - (index - 1 - column * perColumn) * 27)
+	row:SetSize(212, 34)
+	row:SetPoint("TOPLEFT", page, "TOPLEFT", 40 + column * 218, -113 - (index - 1 - column * perColumn) * 36)
 
 	row.chosen = row:CreateTexture(nil, "BACKGROUND")
 	row.chosen:SetAllPoints()
@@ -429,16 +441,17 @@ local function CreateGrimoireRow(page, index)
 	row.mark = row:CreateTexture(nil, "BORDER")
 	row.mark:SetColorTexture(0.55, 0.08, 0.05, 0.9)
 	row.mark:SetPoint("LEFT", 0, 0)
-	row.mark:SetSize(3, 22)
+	row.mark:SetSize(3, 30)
 
 	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.icon:SetSize(22, 22)
+	row.icon:SetSize(26, 26)
 	row.icon:SetPoint("LEFT", 7, 0)
 	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	row.name = Label(row, 14, INK)
 	row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
-	row.value = Label(row, 15, INK, "RIGHT")
-	row.value:SetPoint("RIGHT", -6, 0)
+	-- under the name, so a long name and a big number never meet; Refresh moves the name up when there is a value
+	row.value = Label(row, 13, INK)
+	row.value:SetPoint("LEFT", row.icon, "RIGHT", 8, -8)
 
 	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	row:SetScript("OnClick", function()
@@ -533,8 +546,12 @@ local function CreateBagRow(page, index)
 	row.icon:SetSize(30, 30)
 	row.icon:SetPoint("LEFT", 4, 0)
 	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	-- the count sits on the icon like on every item button; a name too long for the space before the button takes a second line
+	row.count = row:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+	row.count:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 1, 0)
 	row.name = Label(row, 15, INK)
 	row.name:SetPoint("LEFT", row.icon, "RIGHT", 10, 0)
+	row.name:SetWidth(PAGE_WIDTH - 86 - 44 - 106)
 	row.add = Button(row, 96, 26, function()
 		Send("add " .. row.itemID)
 		Refresh()
@@ -783,8 +800,11 @@ function Refresh()
 			row.icon:SetAlpha(alpha)
 			row.name:SetText(grimoire.name)
 			row.name:SetAlpha(alpha)
-			row.value:SetText(grimoire.points > 0 and ("+" .. grimoire.points * grimoire.percent .. "%") or (GrimoireCount(grimoire) > 0 and "in bags") or "")
+			local value = grimoire.points > 0 and ("+" .. grimoire.points * grimoire.percent .. "%") or (GrimoireCount(grimoire) > 0 and "in bags") or ""
+			row.value:SetText(value)
 			row.value:SetAlpha(alpha)
+			row.name:ClearAllPoints()
+			row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, value ~= "" and 7 or 0)
 			row.mark:SetShown(grimoire.empowered and true or false)
 			row.chosen:SetShown(firstGrimoire + index == selectedGrimoire)
 		end
@@ -827,7 +847,7 @@ function Refresh()
 			row.itemID = bagItem or piece.items[1]
 			row.icon:SetTexture(ItemIcon(row.itemID))
 			row.icon:SetAlpha((owned or bagItem) and 1 or 0.5)
-			row.name:SetText(piece.name)
+			SetFitText(row.name, piece.name, 14, PAGE_WIDTH - 86 - 25 - 130)
 			row.name:SetAlpha((owned or bagItem) and 1 or 0.6)
 			row.state:SetText(owned and "In your book" or "")
 			row.add:SetShown(bagItem and true or false)
@@ -848,7 +868,8 @@ function Refresh()
 		local row = window.bagRows[shownBagRows]
 		row.itemID = itemID
 		row.icon:SetTexture(ItemIcon(itemID))
-		row.name:SetText(name .. "  x" .. count)
+		row.name:SetText(name)
+		row.count:SetText(count > 1 and count or "")
 		row.add:SetText(count > 1 and "Add all" or "Add")
 		row.add:SetEnabled(writable and not waitingSince)
 	end
@@ -862,7 +883,7 @@ function Refresh()
 	if chapter == 1 then
 		local stat = STATS[selected]
 		local scrollName = stat.scroll or stat.name
-		right.title:SetText(stat.name)
+		SetFitText(right.title, stat.name, 24, PAGE_WIDTH - 90)
 		right.big:SetText(points and Amount(selected) or "")
 		right.text:SetText(stat.text)
 		right.from:SetText("Every Scroll of " .. scrollName .. " adds " .. (stat.perPoint or 1) .. " " .. stat.name .. ", whatever its rank. It stays when you die.")
@@ -877,7 +898,7 @@ function Refresh()
 	elseif chapter == 2 then
 		local element = ELEMENTS[selectedElement]
 		local active = selectedElement == attuned
-		right.title:SetText(element.name .. " Resistance")
+		SetFitText(right.title, element.name .. " Resistance", 24, PAGE_WIDTH - 90)
 		right.big:SetText(resist and ("+" .. resist[selectedElement]) or "")
 		right.text:SetText("Lowers the " .. element.name:lower() .. " damage you take.")
 		right.from:SetText(element.source)
@@ -893,8 +914,8 @@ function Refresh()
 	elseif grimoire then
 		local ready = slots ~= nil and writable and not waitingSince
 		local full = EmpoweredCount() >= (slots or 0)
-		right.title:SetText(grimoire.name)
 		right.big:SetText("+" .. grimoire.points * grimoire.percent .. "%")
+		SetFitText(right.title, grimoire.name, 24, PAGE_WIDTH - 100 - right.big:GetStringWidth())
 		right.text:SetText(grimoire.text)
 		right.from:SetText(grimoire.percent .. "% per " .. classWord .. ", active only while empowered.")
 		window.attune:SetText((grimoire.empowered and "Free this slot") or (grimoire.points > 0 and full and "No free slot") or "Empower")
@@ -913,7 +934,7 @@ function Refresh()
 		window.write:SetEnabled(ready and (givenUp or 0) >= GRIMOIRES_PER_WRITE)
 	elseif set then
 		local count = PieceCount(set)
-		right.title:SetText(set.name)
+		SetFitText(right.title, set.name, 24, PAGE_WIDTH - 90)
 		right.big:SetText("")
 		right.text:SetText(count .. " of " .. #set.slots .. " pieces. " .. set.source)
 		right.from:SetText("")
