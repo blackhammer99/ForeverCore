@@ -223,6 +223,8 @@ namespace
     float RareFactor = 5.0f;
     float BossFactor = 20.0f;
 
+    constexpr uint32 PET_ANY_BEAST = 1;     // metro_book_class_page.pet: a Hunter's pet can be almost any creature entry
+
     // metro_book_class_page: a Grimoire
     struct ClassPage
     {
@@ -231,7 +233,7 @@ namespace
         uint32 Sort = 0;
         uint32 Spell = 0;                   // must be known for the item to drop
         uint32 Aura = 0;                    // hidden passive aura with the bonus
-        std::array<uint32, 2> Pets = { };   // demons the aura goes on, 0 = the character
+        std::array<uint32, 2> Pets = { };   // demons the aura goes on, 0 = the character, PET_ANY_BEAST = any beast of a Hunter
         float Percent = 0.0f;
         uint32 Weight = 1;
         std::string Name;
@@ -1578,6 +1580,15 @@ namespace
                 .AddSpellMod(SPELLVALUE_BASE_POINT0, amount).AddSpellMod(SPELLVALUE_BASE_POINT1, amount));
     }
 
+    // True when the bonus of this page belongs on the pet that is out.
+    bool IsPetOfPage(Pet const* pet, ClassPage const& page)
+    {
+        if (page.Pets[0] == PET_ANY_BEAST)
+            return pet->getPetType() == HUNTER_PET;
+
+        return pet->GetEntry() == page.Pets[0] || pet->GetEntry() == page.Pets[1];
+    }
+
     void SyncAuras(Player* player, BookData const& book)
     {
         // more empowered than slots can only happen when a GM lowers the level: the last ones wait
@@ -1602,7 +1613,7 @@ namespace
             if (!page.Pets[0])
                 SyncAura(player, page.Aura, amount);
             else if (pet)
-                SyncAura(pet, page.Aura, pet->GetEntry() == page.Pets[0] || pet->GetEntry() == page.Pets[1] ? amount : 0.0f);
+                SyncAura(pet, page.Aura, IsPetOfPage(pet, page) ? amount : 0.0f);
         }
     }
 
