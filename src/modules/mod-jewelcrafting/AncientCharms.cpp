@@ -40,6 +40,11 @@
  *
  * Every second, Ancient Orb Resonance (AncientOrbs.cpp) calls UpdateBiomeEffects(): Wastewanderer Rations, and lasting auras
  * with a biome bonus (equip effects, orbs) are recalculated when the player moves in or out of the biome.
+ *
+ * Upstream scripts for the same items (since 0.1.45)
+ *   Upstream has its own scripts (classic_spell_item_...) for 15 spells handled here and in CharmEffects.cpp. With both running, the
+ *   bonus counts twice. DisableUpstreamDuplicates() switches upstream's off at every server start, so ours is the only one, also when
+ *   a later upstream SQL file binds them again. It also reports any other spell that has a script of ours and one of upstream's.
  */
 
 #include "Creature.h"
@@ -59,6 +64,7 @@
 #include "SpellScript.h"
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <list>
 #include <string>
 #include <unordered_map>
@@ -302,6 +308,69 @@ namespace
     {
         auto itr = bonusesBySpell.find(spellId);
         return itr != bonusesBySpell.end() ? &itr->second : nullptr;
+    }
+
+    // The spells where our script replaces upstream's.
+    constexpr uint32 SPELLS_WITH_OUR_SCRIPT_ONLY[] =
+    {
+        8397,       // Uther's Light (Uther's Strength)
+        15604,      // Second Wind
+        24352,      // Devilsaur Glare (Devilsaur Eye)
+        24865,      // Sanctified Orb
+        1249110,    // Chthonic Power (Frozen Heart of the Mountain)
+        1249113,    // Molten Fury (Molten Heart of the Mountain)
+        1287571,    // Monkey Business (Golden Banana)
+        1291105,    // Stabilized (Defender's Grip Stabilizer)
+        1295271,    // Everlook Delivery Bot
+        1298497,    // Restore Essence (Spectral Essence)
+        1302833,    // Mirage Mirror
+        1308816,    // Stillwater Striders
+        1315878,    // Flamebreak Talisman
+        1320579,    // Desert Winds (Winds of Tanaris)
+        1324685     // Unearthed Barrier
+    };
+
+    void DisableUpstreamDuplicates()
+    {
+        // every spell with a script of ours, except the Book of Knowledge ones: those only add a percentage and are made to run beside others
+        QueryResult result = WorldDatabase.Query("SELECT DISTINCT ABS(`spell_id`) FROM `spell_script_names` "
+            "WHERE LEFT(`ScriptName`, 12) = 'spell_metro_' AND LEFT(`ScriptName`, 17) <> 'spell_metro_book_'");
+        if (!result)
+            return;
+
+        uint32 disabled = 0;
+        do
+        {
+            uint32 const spellId = uint32((*result)[0].GetInt64());
+            bool const oursOnly = std::find(std::begin(SPELLS_WITH_OUR_SCRIPT_ONLY), std::end(SPELLS_WITH_OUR_SCRIPT_ONLY), spellId) != std::end(SPELLS_WITH_OUR_SCRIPT_ONLY);
+
+            // ours has to be running, or the item would be left without any script
+            SpellScriptsBounds const bounds = sObjectMgr->GetSpellScriptsBounds(spellId);
+            bool oursRuns = false;
+            for (auto itr = bounds.first; itr != bounds.second; ++itr)
+                if (itr->second.second && sObjectMgr->GetScriptName(itr->second.first).starts_with("spell_metro_"))
+                    oursRuns = true;
+
+            if (!oursRuns)
+                continue;
+
+            for (auto itr = bounds.first; itr != bounds.second; ++itr)
+            {
+                std::string const& scriptName = sObjectMgr->GetScriptName(itr->second.first);
+                if (!itr->second.second || scriptName.starts_with("spell_metro_"))
+                    continue;
+
+                if (oursOnly && scriptName.starts_with("classic_spell_item_"))
+                {
+                    itr->second.second = false;
+                    ++disabled;
+                }
+                else if (scriptName != "classic_spell_item_versus_bonus")   // CreatureTypeBonuses.cpp works together with that one
+                    TC_LOG_ERROR("server.loading", "[Jewelcrafting] Spell {} has our script and upstream's {}: its effect may count twice. Send this line to Claude.", spellId, scriptName);
+            }
+        } while (result->NextRow());
+
+        TC_LOG_INFO("server.loading", "[Jewelcrafting] Switched off {} upstream item scripts that ours replace.", disabled);
     }
 }
 
@@ -701,6 +770,7 @@ public:
         LoadBiomes();
         LoadBiomeBonuses();
         LoadAncientCharms();
+        DisableUpstreamDuplicates();
     }
 };
 
